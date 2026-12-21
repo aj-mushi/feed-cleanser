@@ -48,14 +48,148 @@ function detail(i){
 let a=visible[i];if(tab===0)return inspect(i,a);let y=match(a,data.yes),n=match(a,data.no),fake=a.h.endsWith('example')&&samples.includes(a)
 modal(a.name,'<p>'+platforms[a.p]+' · @'+esc(a.h)+'</p><b>'+esc(a.t||'No topics yet')+'</b><p>'+esc([y.length?'More of — '+y.join(', '):'',n.length?'Less of — '+n.join(', '):''].filter(Boolean).join(' / ')||'No matching topics. Check the profile before deciding.')+(y.length&&n.length?' Mixed match. Review manually.':'')+'</p>'+(tab===2?'<p>Recorded as '+a.decision+'. Undo only changes this log.</p><button class=primary onclick="delete data.history[visible['+i+'].id];save()">Undo decision</button>':(fake?'<p>Fictional demo profile</p>':'<a target=_blank rel=noreferrer href="'+urls[a.p]+a.h+'">Open on '+platforms[a.p]+'</a>')+(!tab?'<label>Account topics<input id=tags value="'+esc(a.t)+'"></label><button onclick="visible['+i+'].t=tags.value;save()">Update topics</button>':'')+'<p>'+(data.demo?'Demo decisions stay here. ':'')+'Follow or unfollow in the social app first. These buttons only record your decision.</p><div class=flex>'+ (tab?['Skipped','Followed']:['Kept','Unfollowed']).map(x=>'<button onclick="record('+i+',this.innerText)">'+x+'</button>').join('')+'</div>'))}
 function record(i,decision){let a=visible[i];data.history[a.id]={...a,decision};save()}
-function importer(){modal('Import accounts','<p>Choose one platform per list. Paste handles or load a CSV or TXT file. Add topic tags after each handle for suggestions.</p><select id=platform aria-label=Platform>'+platforms.map(x=>'<option>'+x+'</option>').join('')+'</select><label>One account per line<textarea id=lines rows=6 placeholder="@username, Football, Gaming&#10;@anothername, Books"></textarea></label><input type=file accept=".txt,.csv" aria-label="Load list" onchange="readFile(this)"><small>Use handles only, without profile links. Known accounts can use directory tags. '+(data.demo?'The first import replaces the demo and its activity.':'New handles are added to your list.')+'</small><button class=primary onclick="add()">Import list</button>')}
-async function readFile(el){if(el.files[0])lines.value=await el.files[0].text()}
+function importer(){
+ modal('Import accounts','<label>Platform<select id=platform onchange="importerMode()">'+platforms.map(x=>'<option>'+x+'</option>').join('')+'</select></label><p id=guide></p><input id=pick type=file aria-label="Choose following list" onchange="readFile(this)"><p id=feedback role=status></p><small>Files are read on this device. '+(data.demo?'Importing replaces demo accounts and activity.':'New accounts merge into your list. Existing tags and protection are kept for Instagram exports.')+'</small><details id=manual style="margin-top:16px"><summary>Paste or edit handles</summary><label>One account per line<textarea id=lines rows=5 placeholder="@username, Football, Gaming&#10;@anothername, Books" oninput="feedback.textContent=err.textContent=\'\'"></textarea></label></details><button id=bring class=primary onclick="add()">Import list</button>')
+ importerMode()
+}
+function importerMode(){
+ const ig=platform.selectedIndex===0
+ guide.textContent=ig?'Choose following.json, following.html or the original Instagram ZIP. CSV and TXT also work.':'Choose a CSV or TXT file, or paste one handle per line.'
+ pick.accept=ig?'.json,.zip,.html,.htm,.txt,.csv,application/json,application/zip,text/html,text/plain,text/csv':'.txt,.csv,text/plain,text/csv'
+ pick.value=lines.value=feedback.textContent=err.textContent=''
+ manual.open=false
+}
+const followingFile=/^following(?:[_-]\d+)?\.(json|html?)$/i
+const onlyFollowing='This is a followers list. Choose following.json or the Instagram ZIP to review accounts you follow.'
+const fileLimit=16*1024*1024
+function ensure(condition,message='Invalid or unsupported ZIP. Extract following.json in Files and select it directly.'){
+ if(!condition)throw Error(message)
+}
+function igName(value){
+ if(typeof value!=='string')return ''
+ let n=value.trim().replace(/^@/,'')
+ if(/^https?:/i.test(n)){
+  const url=n.match(/^https?:\/\/(?:(?:www|m)\.)?instagram\.com\/(?:_u\/)?([a-z0-9._]+)\/?(?:[?#].*)?$/i)
+  n=url?.[1]||''
+ }
+ return /^[a-z0-9_][a-z0-9_.]{0,29}$/i.test(n)&&!n.endsWith('.')&&!n.includes('..')?n:''
+}
+function instagramList(name,text){
+ ensure(!/^followers?(?:[_-]\d+)?\./i.test(name),onlyFollowing)
+ const handles=new Map()
+ let skipped=0,duplicates=0
+ function insert(n){
+  if(!n){skipped++;return}
+  if(handles.has(n.toLowerCase()))duplicates++
+  else handles.set(n.toLowerCase(),n)
+ }
+ if(/\.html?$/i.test(name)){
+  ensure(followingFile.test(name),'Select Instagram’s following.html file.')
+  for(const a of text.matchAll(/<a\b[^>]*?\bhref\s*=\s*["'](https?:\/\/[^"']+)["']/gi)){
+   const h=igName(a[1]);if(h)insert(h)
+  }
+ }else{
+  let json
+  try{json=JSON.parse(text.replace(/^\uFEFF/,''))}catch{throw Error('Cannot read this JSON. Select the original following.json from Instagram.')}
+  const entries=json?.relationships_following??json?.following??(Array.isArray(json)&&followingFile.test(name)?json:null)
+  ensure(Array.isArray(entries),json?.relationships_followers?onlyFollowing:'No following list found. Look for following.json inside followers_and_following.')
+  for(const item of entries){
+   const fields=Array.isArray(item?.string_list_data)?item.string_list_data:[]
+   insert(fields.map(x=>igName(x?.href)).find(Boolean)||fields.map(x=>igName(x?.value)).find(Boolean)||igName(item?.username)||igName(item?.title)||igName(item?.href)||igName(item))
+  }
+ }
+ return {names:[...handles.values()],duplicates,skipped}
+}
+// Read only the ZIP directory and relevant following entries, even for media-heavy exports.
+async function instagramZip(file){
+ const view=async(start,n)=>{
+  ensure(start>=0&&start+n<=file.size)
+  return new DataView(await file.slice(start,start+n).arrayBuffer())
+ }
+ const tailSize=Math.min(file.size,65557),tail=await view(file.size-tailSize,tailSize)
+ let pos=tailSize-22
+ while(pos>=0&&(tail.getUint32(pos,true)!==0x06054b50||pos+22+tail.getUint16(pos+20,true)!==tailSize))pos--
+ ensure(pos>=0)
+ const size=tail.getUint32(pos+12,true),offset=tail.getUint32(pos+16,true)
+ ensure(size<=fileLimit&&offset+size<=file.size&&tail.getUint16(pos+10,true)!==65535)
+ const dir=await view(offset,size),matches=[],decode=new TextDecoder()
+ for(let i=0;i<size;){
+  ensure(i+46<=size&&dir.getUint32(i,true)===0x02014b50)
+  const len=dir.getUint16(i+28,true)
+  ensure(i+46+len<=size)
+  const path=decode.decode(new Uint8Array(dir.buffer,i+46,len)).replaceAll('\\','/')
+  const name=path.split('/').pop()
+  if(followingFile.test(name)&&(!path.includes('/')||/\/followers_and_following\//i.test(path))&&!path.startsWith('__MACOSX/')){
+   matches.push({name,start:dir.getUint32(i+42,true),bytes:dir.getUint32(i+20,true),raw:dir.getUint32(i+24,true),method:dir.getUint16(i+10,true),flags:dir.getUint16(i+8,true),crc:dir.getUint32(i+16,true)})
+  }
+  i+=46+len+dir.getUint16(i+30,true)+dir.getUint16(i+32,true)
+ }
+ ensure(matches.length,'No following list in this ZIP. Choose the Instagram export containing followers_and_following/following.json or following.html.')
+ const selected=matches.some(m=>/\.json$/i.test(m.name))?matches.filter(m=>/\.json$/i.test(m.name)):matches
+ ensure(selected.length<=100&&selected.reduce((sum,m)=>sum+m.raw,0)<=fileLimit)
+ const names=new Map()
+ let duplicates=0,skipped=0
+ for(const m of selected){
+  ensure(!(m.flags&1)&&[0,8].includes(m.method)&&m.bytes<=fileLimit)
+  const hdr=await view(m.start,30)
+  ensure(hdr.getUint32(0,true)===0x04034b50)
+  const start=m.start+30+hdr.getUint16(26,true)+hdr.getUint16(28,true)
+  ensure(start+m.bytes<=offset)
+  let stream=file.slice(start,start+m.bytes).stream()
+  if(m.method===8){
+   try{stream=stream.pipeThrough(new DecompressionStream('deflate-raw'))}
+   catch{throw Error('Open the ZIP in Files and select following.json directly on this device.')}
+  }
+  const reader=stream.getReader(),out=new Uint8Array(m.raw)
+  let used=0,crc=-1
+  while(true){
+   const {done,value}=await reader.read()
+   if(done)break
+   if(used+value.length>m.raw){await reader.cancel();ensure(false)}
+   out.set(value,used);used+=value.length
+  }
+  for(const b of out){crc^=b;for(let k=0;k<8;k++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}
+  ensure(used===m.raw&&((~crc)>>>0)===m.crc)
+  const part=instagramList(m.name,decode.decode(out))
+  skipped+=part.skipped;duplicates+=part.duplicates
+  for(const n of part.names){if(names.has(n.toLowerCase()))duplicates++;else names.set(n.toLowerCase(),n)}
+ }
+ return {names:[...names.values()],duplicates,skipped}
+}
+async function readFile(el){
+ const file=el.files[0]
+ if(!file)return
+ const p=platform.selectedIndex
+ lines.value=err.textContent=''
+ manual.open=false
+ feedback.textContent='Reading on this device…'
+ platform.disabled=bring.disabled=el.disabled=lines.disabled=true
+ try{
+  const zip=/\.zip$/i.test(file.name)
+  ensure(zip||file.size<=fileLimit,'This list exceeds 16 MB. Choose a smaller following file.')
+  if(/\.(txt|csv)$/i.test(file.name)){
+   const text=await file.text()
+   if(!el.isConnected)return
+   lines.value=text;manual.open=true;feedback.textContent='Review your list before importing.'
+  }else{
+   ensure(p===0&&/\.(zip|json|html?)$/i.test(file.name),'Select Instagram for JSON, ZIP or HTML. Other platforms accept CSV and TXT.')
+   const r=zip?await instagramZip(file):instagramList(file.name,await file.text())
+   if(!el.isConnected)return
+   ensure(r.names.length,'No valid accounts found. Check your Instagram following export.')
+   const known=new Set(data.mine.map(a=>a.id))
+   const added=r.names.filter(n=>!known.has('0-'+n.toLowerCase())).length
+   lines.value=r.names.map(n=>'@'+n).join('\n')
+   feedback.textContent=r.names.length+' unique · '+added+' new · '+(r.names.length-added)+' already listed · '+r.duplicates+' duplicates · '+r.skipped+' invalid. Preview: '+r.names.slice(0,3).map(n=>'@'+n).join(', ')+(r.names.length>3?'…':'')
+  }
+ }catch(e){if(el.isConnected){feedback.textContent='';err.textContent=e.message||'Could not read this file.'}}
+ finally{if(el.isConnected){platform.disabled=bring.disabled=el.disabled=lines.disabled=false;el.value=''}}
+}
 function add(){
 let p=platform.selectedIndex,m=new Map(data.mine.map(a=>[a.id,a])),added=0,bad=0
 for(let line of lines.value.split(/\r?\n/)){
 if(!line.trim())continue
 let [h,...tags]=line.replaceAll('"','').split(',').map(s=>s.trim());h=h.replace(/^@/,'')
-if(/^(username|handle)$/i.test(h))continue
+if(!line.trim().startsWith("@")&&/^(username|handle)$/i.test(h))continue
 if(!(/^[a-z0-9_][a-z0-9_.]{0,29}$/i.test(h))||p===3&&!/^[a-z0-9_]{1,15}$/i.test(h)){bad++;continue}
 let a=account(p,h,h,''),b=m.get(a.id)||seed.find(x=>x.id===a.id)
 a.name=b?.name||h;a.t=tags.join(', ')||b?.t||'';m.set(a.id,a);added++}
