@@ -66,10 +66,10 @@ function match(a,terms,positive=terms===data.yes){
 }
 function verdict(a){
  if(data.locks[a.id])return 'Protected'
- if(match(a,data.yes).length)return 'Keep'
- return match(a,data.no).length?'Unfollow':'Review'
+ if(match(a,rules(data,a.p).yes,true).length)return 'Keep'
+ return match(a,rules(data,a.p).no,false).length?'Unfollow':'Review'
 }
-const safe=a=>!!data.locks[a.id]||match(a,data.yes).length>0
+const safe=a=>!!data.locks[a.id]||match(a,rules(data,a.p).yes,true).length>0
 
 // Topic directory revision 4.1. Only positive preferences expand to related concepts.
 const relationships={
@@ -112,7 +112,7 @@ function makeIndex(d){
  const map=new Map(),queue=new Set(d.queue),fans=new Set(d.followers||[]),pos=new Map(),prior=new Set(d.lastDiff?.added||[])
  const counts={yes:0,no:0,unknown:0,neutral:0,manual:0,kept:0,later:0,queue:0,done:0,mutual:0},topics=new Map(),pending=[],current=[]
  for(const a of d.mine){
-  const y=match(a,d.yes,true),n=match(a,d.no,false),h=d.history[a.id]?.decision
+  const pref=d.rules?.[a.p]||d,y=match(a,pref.yes,true),n=match(a,pref.no,false),h=d.history[a.id]?.decision
   const manual=!!d.locks[a.id],auto=y.length>0,protectedNow=manual||auto
   const active=h!=='Unfollowed',blocked=protectedNow||h==='Kept'||!active
   const queued=!blocked&&queue.has(a.id),mutual=a.p===0&&fans.has(a.h.toLowerCase())

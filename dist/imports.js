@@ -1,8 +1,10 @@
 let drafts
 const suggestions=['AI','Data analytics','Football','Technology','Books','Gaming','EA FC','Travel','Photography','Entrepreneurship','Fitness','Music','Science','Gossip','Drama','Clickbait']
-function prefs(){
- drafts=[...['yes','no'].map(k=>[...data[k]])]
- modal('Feed preferences','<div class=editor><p>More of always wins when topics overlap.</p>'+
+let prefP=-1
+function prefs(p=-1){
+ prefP=p
+ drafts=[...['yes','no'].map(k=>[...rules(data,p)[k]])]
+ modal(p<0?'Workspace topics':platforms[p]+' topics','<div class=editor><p>More of wins. '+(p<0?'Platforms with custom topics keep their own preferences.':'These topics replace workspace defaults on this platform.')+'</p>'+
  ['More of','Less of'].map((name,i)=>'<section><b>'+name+'</b><div class=tagset id="group'+i+'"></div><div class=compose><textarea rows=1 aria-label="'+name+'" id="entry'+i+'" placeholder="Type a topic" enterkeyhint="done" onkeydown="enterTag(event,'+i+')" oninput="resizeTag(this)"></textarea><button onclick="appendTags('+i+')">Add</button></div><div id="suggest'+i+'" class=tagset></div></section>').join('')+
  '<small>Add with Return or commas. Tap × to remove.</small><div class=stickySave><small role=status id=impact></small><button class=primary onclick="applyTags()">Save preferences</button></div></div>')
  paintTags()
@@ -33,13 +35,15 @@ function paintTags(){
   document.getElementById('suggest'+i).innerHTML=suggestions.map((t,j)=>[t,j]).filter(([t])=>!drafts.flat().some(x=>keyOf(x)===keyOf(t))).sort((a,b)=>i?b[1]-a[1]:a[1]-b[1]).slice(0,3).map(([t,j])=>'<button onclick="appendTags('+i+',suggestions['+j+'])">+ '+t+'</button>').join('')
  })
  const conflict=drafts[1].some(t=>drafts[0].some(x=>keyOf(x)===keyOf(t)))
- const total=following().filter(a=>data.history[a.id]?.decision!=="Unfollowed"&&!data.locks[a.id]&&match(a,drafts[0],true).length).length
+ const total=following().filter(a=>(prefP<0?!data.rules?.[a.p]:a.p===prefP)&&data.history[a.id]?.decision!=="Unfollowed"&&!data.locks[a.id]&&match(a,drafts[0],true).length).length
  impact.textContent=total+' automatically protected by More of'+(conflict?' · Duplicate topics stay in More of.':'')
 }
 function applyTags(){
  appendTags(0,'',false);appendTags(1,'',false)
- remember('Preferences');data.yes=drafts[0]
- data.no=drafts[1].filter(t=>!data.yes.some(x=>keyOf(x)===keyOf(t)))
+ remember('Preferences')
+ const target=prefP<0?data:((data.rules??={})[prefP]??={targets:{...data.targets}})
+ target.yes=drafts[0]
+ target.no=drafts[1].filter(t=>!target.yes.some(x=>keyOf(x)===keyOf(t)))
  save()
 }
 function igChange(){
@@ -86,26 +90,37 @@ async function loadCounts(input,i){
   document.getElementById('hint'+i).textContent='Check counts before saving.'
  }catch(e){fail(e.message)}finally{btn.disabled=false}
 }
-function importer(){
- modal('Import accounts',`<p>Import into <b>${esc(data.label)}</b>. Files stay on this device. ${data.demo?'Your first following list replaces the sample accounts.':''}</p>
+function importer(platform=0){
+ modal('Import accounts',`<p>Import into <b>${esc(data.label)}</b>. Read locally. Cloud backup is optional. ${data.demo?'Your first following list replaces the sample accounts.':''}</p>
  <label>Platform<select id=network onchange="fileGuide()">${platforms.map(x=>'<option>'+x+'</option>').join('')}</select></label>
  <small id=guide></small><input id=filesPick type=file multiple aria-label="Select export files">
  <details><summary>Paste a list instead</summary><textarea id=handles rows=4 aria-label="Handles" placeholder="@username, Football&#10;@anothername, AI"></textarea><small>One handle per line. Include optional topics after commas.</small></details>
  <button class=primary id=previewBtn onclick="previewImport()">Preview import</button>`)
- fileGuide()
+ network.selectedIndex=platform;fileGuide()
 }
 function fileGuide(){
  filesPick.value=''
  const p=network.selectedIndex
- filesPick.accept=p===0?'.zip,.json,.html,.htm,.csv,.txt':p===2?'.json,.csv,.txt':'.csv,.txt'
- guide.textContent=p===0?'Select the Instagram ZIP or following.json, following.html and all followers_*.json files. Include pending requests and likes for extra context. CSV and TXT also work.':p===2?'Select TikTok following JSON or a CSV or TXT handle list.':'Select a CSV or TXT handle list.'
+ filesPick.accept=(p===0?'.zip,.html,.htm,':'')+'.json,.csv,.txt,.jpg,.jpeg,.png,.webp'
+ guide.textContent=p===0?'Select the Instagram ZIP or following.json, following.html and all followers_*.json files. Include pending requests and likes for extra context. CSV and TXT also work.':p===2?'Select TikTok following JSON or a CSV or TXT handle list.':'Select a username JSON, CSV or TXT handle list.'
+ guide.textContent+=' Include optional photos named @handle.jpg or a photo URL after CSV topics.'
 }
 async function previewImport(){
  const p=network.selectedIndex,btn=previewBtn,source=active
  btn.disabled=true;btn.textContent='Reading locally…'
  try{
   const r=await parseFiles(filesPick.files,handles.value,p)
-  if(!btn.isConnected||active!==source)return
+  if(!btn.isConnected||active!==source||!dlg.open)return
+  const names=new Set(r.records.map(a=>a.h.toLowerCase()))
+  r.pics=Object.create(null)
+  for(const file of r.pictureFiles.slice(0,100)){
+   const k=file.name.toLowerCase().replace(/^@/,'').replace(/\.(jpg|jpeg|webp|png)$/,'')
+   if(!names.has(k))continue
+   const src=await thumb(file)
+   if(src)r.pics[k]=src
+   if(!btn.isConnected||active!==source||!dlg.open)return
+  }
+  if(r.pictureFiles.length>100)r.warnings.push('First 100 photos processed. Add more in Photos.')
   if(data.demo&&!r.records.length)throw Error('Start with your following list to replace the demo. Include followers in the same import if available.')
   const previous=data.demo?[]:data.mine.filter(a=>a.p===p)
   const incoming=new Set(r.records.map(a=>p+'-'+a.h.toLowerCase()))
@@ -118,6 +133,7 @@ async function previewImport(){
   <p>${added.length} new · ${r.duplicates} duplicate · ${r.invalid} skipped</p>
   <small>${esc(r.records.slice(0,4).map(a=>'@'+a.h).join(' · '))}</small>
   ${r.fans?'<small>This replaces the follower list. Include all follower files for accurate mutual connections.</small>':''}
+  <small>Local photos · ${Object.keys(r.pics).length} · Supported links · ${r.records.filter(a=>imageSource(a.photo)).length}</small>
   ${r.warnings.map(esc).join(' ')}
   ${compare?`<details><summary>${gone.length} missing from this file</summary><p>${confirmed.length} match recorded unfollows. Other absences can reflect name changes or an incomplete export.</p><small>${esc(gone.slice(0,100).map(a=>'@'+a.h).join(', '))}${gone.length>100?' …':''}</small></details>
   <label>How should we update ${platforms[p]}?<select id=mergeMode onchange="replaceHint.hidden=!this.selectedIndex"><option>Merge · keep existing accounts</option>${!r.invalid?'<option>Compare and replace · complete list</option>':''}</select></label><p hidden id=replaceHint>Use only a newer, complete following export. Missing accounts leave this list. Recorded removals that reappear are restored.</p>`:''}
@@ -127,15 +143,16 @@ async function previewImport(){
 function commitImport(){
  const {p,r,added,gone,confirmed}=preview,full=!!document.getElementById('mergeMode')?.selectedIndex
  remember('Import')
- if(data.demo){const {yes,no,theme,label,targets}=data;data={...fresh(label==='Demo'?'My profile':label),yes,no,theme,targets};profiles.find(x=>x.id===active).label=data.label}
+ if(data.demo){const {yes,no,theme,label,targets,rules,showRemote}=data;data={...fresh(label==='Demo'?'My profile':label),yes,no,theme,targets,rules,showRemote};profiles.find(x=>x.id===active).label=data.label}
  const pool=new Map(data.mine.map(a=>[a.id,a])),first=!igAccounts().length
- if(full)for(const a of gone)pool.delete(a.id)
- for(const {h,t} of r.records){
+ if(full)for(const a of gone){pool.delete(a.id);if(data.photos)delete data.photos[a.id];if(data.links)delete data.links[a.id]}
+ for(const {h,t,photo,display} of r.records){
   const a=account(p,h,h,t),prior=pool.get(a.id),known=byId.get(a.id)
-  a.name=prior?.name||known?.name||h;a.t=t||prior?.t||known?.t||''
+  a.confirmedTopics=t?false:prior?.confirmedTopics;a.photo=imageSource(photo)||prior?.photo||"";a.name=display||prior?.name||known?.name||h;a.t=t||prior?.t||known?.t||''
   a.since=r.dates[h.toLowerCase()]||prior?.since
   if(full&&data.history[a.id]?.decision==='Unfollowed')delete data.history[a.id]
   pool.set(a.id,a)
+  if(r.pics?.[h.toLowerCase()])(data.photos??={})[a.id]=r.pics[h.toLowerCase()]
  }
  data.mine=[...pool.values()]
  if(p===0){

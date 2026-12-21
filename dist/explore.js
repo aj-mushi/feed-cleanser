@@ -5,32 +5,37 @@ function locationInfo(a){
  const h=a.h.toLowerCase(),tz=tzHandles.includes(h),africa=tz||africaHandles.includes(h)
  return {tz,africa,lang:tz?'Swahili':'English',person:personalHandles.includes(h)}
 }
-function weights(){
- const list=data.yes.map(t=>Number(data.targets[t])||0),sum=list.reduce((a,b)=>a+b,0)
- return data.yes.map((t,i)=>({t,w:sum?list[i]*100/sum:100/list.length,actual:100*(idx.topics.get(t)||0)/(idx.counts.yes||1)}))
+function weights(p=-1){
+ const source=rules(data,p),rows=idx.current.filter(x=>(p<0?!data.rules?.[x.a.p]:x.a.p===p)&&x.y.length)
+ const list=source.yes.map(t=>Number(source.targets[t])||0),sum=list.reduce((a,b)=>a+b,0)
+ return source.yes.map((t,i)=>({t,w:sum?list[i]*100/sum:100/list.length,actual:100*rows.filter(x=>x.y[0]===t).length/(rows.length||1)}))
 }
-function editTargets(){
- modal('Target mix',`<p>Set a relative weight for each topic. Weights scale to 100%. Your first matching topic counts toward your current mix.</p>${weights().map(({t,w},i)=>`<label>${esc(t)}<input type=number min=0 max=100 step=any id="target${i}" value="${Math.round(w*10)/10}"></label>`).join('')||'<small>Add More of topics first.</small>'}<button class=primary onclick="saveWeights()">Save target mix</button>`)
+let weightP=-1
+function editTargets(p=-1){
+ weightP=p
+ modal(p<0?'Workspace mix':platforms[p]+' mix',`<p>Set a relative weight for each topic. Weights scale to 100%. Your first matching topic counts toward your current mix.</p>${weights(p).map(({t,w,actual},i)=>`<label>${esc(t)} · ${Math.round(actual)}% currently<input type=number min=0 max=100 step=any id="target${i}" value="${Math.round(w*10)/10}"></label>`).join('')||'<small>Add More of topics first.</small>'}<button class=primary onclick="saveWeights()">Save target mix</button>`)
 }
 function saveWeights(){
- const vals=data.yes.map((t,i)=>[t,+$('target'+i).value])
+ const source=rules(data,weightP),vals=source.yes.map((t,i)=>[t,+$('target'+i).value])
  if(vals.some(([,n])=>n<0||n>100)||!vals.some(([,n])=>n>0))return fail('Use values between 0 and 100 with at least one positive weight.')
- remember('Target mix');data.targets=Object.fromEntries(vals);save()
+ remember('Target mix')
+ if(weightP<0)data.targets=Object.fromEntries(vals)
+ else (data.rules??={})[weightP]={yes:[...source.yes],no:[...source.no],targets:Object.fromEntries(vals)};save()
 }
 let discovery={filter:'Top matches',p:-1,q:''}
 const discoveryOptions=['Top matches','All topics','Tanzania','Africa','International','English','Swahili','Educational','Experts','Public figures','New to you']
 function discover(){
- main.innerHTML=intro('Discover','<button onclick="editTargets()">Target mix</button>')+
+ main.innerHTML=intro('Discover','<button onclick="editTargets(discovery.p)">Target mix</button>')+
  `<div class="line wrap tools"><input class=grow type=search aria-label="Search creators" placeholder="Topic or creator" value="${esc(discovery.q)}" oninput="discovery.q=this.value;recommend()"><select aria-label="Discovery filter" onchange="discovery.filter=this.value;recommend()">${opts(discoveryOptions,discovery.filter)}</select><select aria-label="Network" onchange="discovery.p=this.selectedIndex-1;recommend()">${opts(['All platforms',...platforms],platforms[discovery.p]||'All platforms')}</select></div>
  <p class=reduced>Ranked by your topics, gaps in your target mix and accounts you keep. Directory labels are approximate. Check the profile before following.</p>
  <div id=results class=hint></div>`
  recommend()
 }
 function recommend(){
- const w=weights(),q=discovery.q.trim().toLowerCase(),items=[]
+ const mixes=platforms.map((_,p)=>weights(p)),q=discovery.q.trim().toLowerCase(),items=[]
  for(const a of seed){
   if(idx.map.has(a.id)||data.history[a.id]||discovery.p>=0&&a.p!==discovery.p)continue
-  const loc=locationInfo(a),y=match(a,data.yes),n=match(a,data.no)
+  const w=mixes[a.p],pref=rules(data,a.p),loc=locationInfo(a),y=match(a,pref.yes,true),n=match(a,pref.no,false)
   if(![a.name,a.h,a.t,...y].join(' ').toLowerCase().includes(q.replace(/^@/,'')))continue
   if(!y.length&&n.length)continue
   const options=[y.length||q,true,loc.tz,loc.africa,!loc.africa,loc.lang==='English',loc.lang==='Swahili',/Education|Science|analytics|Research/.test(a.t),['andrewyng','karpathy','ylecun','paulg','chrisburkard','mkbhd','jamesclear'].includes(a.h.toLowerCase()),loc.person,!idx.pos.has(keyOf(split(a.t)[0]))]
@@ -40,7 +45,7 @@ function recommend(){
   const gap=gaps.find(x=>x.w>x.actual)
   items.push({a,score:y.length*10+(gap?gap.w-gap.actual:0)+boost,why:gap?'Below target · '+gap.t:y.length?'Matches '+y.join(', '):boost?'Similar to a topic you kept':a.t})
  }
- const term=discovery.q.trim()||w.sort((a,b)=>b.w-b.actual-a.w+a.actual)[0]?.t||'Education'
+ const term=discovery.q.trim()||weights(discovery.p).sort((a,b)=>b.w-b.actual-a.w+a.actual)[0]?.t||'Education'
  results.innerHTML=`<div class=discoverGrid>${items.sort((a,b)=>b.score-a.score).map(({a,why})=>`<div class=card><div class=line>${avatar(a)}<div class=grow><b class=clip>${esc(a.name)}</b><small class=clip>@${a.h}</small></div>${icon(a.p)}</div><small>${esc(why)}</small><button onclick="creator('${a.id}')">View profile</button></div>`).join('')}</div>${items.length?'':empty('No directory matches','Try All topics or search a platform below.')}
  <div class="card hint" style="margin-top:16px"><h3>Find emerging creators</h3><p class=hint>Search for “${esc(term)}” on a platform. This sends the query to the selected service.</p><div class="line wrap hint">${['https://www.instagram.com/explore/search/keyword/?q=','https://www.threads.com/search?q=','https://www.tiktok.com/search/user?q=','https://x.com/search?f=user&q='].map((url,p)=>`<a href="${url+encodeURIComponent(term)}" target=_blank rel=noreferrer>${icon(p)}${platforms[p]}</a>`).join('')}</div></div>`
 }
@@ -68,7 +73,7 @@ function insights(){
  <button class="wide hint" onclick="historyDialog()">Review decisions</button></div></div>
  <div class=stack>${mixCard()}
  <div class=card><div class=spread><h2>Current vs target</h2><button class=subtle onclick="editTargets()">Adjust</button></div>
- ${weights().map(({t,w,actual})=>`<div class="spread stat"><b>${esc(t)}</b><small>${Math.round(actual)}% / ${Math.round(w)}%</small></div><div class=track><i style="width:${actual}%;background:#13b58b"></i></div>`).join('')}<small class=hint>Share of matched accounts by their first matching topic. Feed impressions can vary.</small></div>
+ ${weights().map(({t,w,actual})=>`<div class="spread stat"><b>${esc(t)}</b><small>${Math.round(actual)}% / ${Math.round(w)}%</small></div><div class=track><i style="width:${actual}%;background:#13b58b"></i></div>`).join('')}<small class=hint>Workspace defaults only. Custom platforms have their own target mix. Feed impressions can vary.</small></div>
  <div class=card><h2>Instagram connections</h2><p class=hint>${data.followers?fmt(idx.counts.mutual)+' mutual · '+fmt(idx.current.filter(x=>x.a.p===0&&!x.mutual).length)+' following only · '+fmt(data.followers.length-idx.counts.mutual)+' followers only':'Import followers and following together to compare connections.'}</p>
  <details><summary>Pending requests (${data.requests?.length??'—'})</summary><small>${data.requests?.map(x=>'@'+esc(x)).join(', ')||'Include pending requests JSON in your export.'}</small></details><button onclick="connectionList()">Compare accounts</button></div>
  <div class=card><h2>Export changes</h2>${last?`<p class=hint>${platforms[last.p]} · ${last.full?'Complete comparison':'Merged list'} · ${last.added.length} added</p>${last.full?`<details><summary>${last.removed.length} absent · ${last.confirmed.length} match your log</summary><small>${last.removed.map(x=>'@'+esc(x)).join(', ')||'No missing accounts'}</small></details><small>Absence alone cannot establish why a handle disappeared.</small>`:'<small>Compare a full new export to identify missing accounts.</small>'}`:'<p class=hint>Import a new export to compare lists.</p>'}<div class=hint>${importBtn}</div></div></div></div>`

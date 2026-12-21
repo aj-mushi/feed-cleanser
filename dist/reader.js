@@ -13,6 +13,13 @@ function igName(value){
  }
  return /^[a-z0-9_][a-z0-9_.]{0,29}$/i.test(n)&&!n.endsWith('.')&&!n.includes('..')?n:''
 }
+const pictureFiles=[],profileInfo=new Map()
+function detailsFor(h,item){
+ if(!h||!item)return
+ const photo=item.profile_picture_url||item.profile_pic_url||item.profile_image_url||item.avatar_url||item.threads_profile_picture_url||item.photo_url
+ const display=item.full_name||item.display_name||item.name
+ if(photo||display)profileInfo.set(h.toLowerCase(),{photo:typeof photo==='string'?photo:'',display:typeof display==='string'?display.trim().slice(0,90):''})
+}
 let hasRequests=false,hasActivity=false;const dates=Object.create(null), interactions=Object.create(null), requests=new Set()
 function instagramList(name,text){
  ensure(!/^followers?(?:[_-]\d+)?\./i.test(name),onlyFollowing)
@@ -36,7 +43,7 @@ function instagramList(name,text){
   for(const item of entries){
    const fields=Array.isArray(item?.string_list_data)?item.string_list_data:[]
    const handle=(fields.map(x=>igName(x?.href)).find(Boolean)||fields.map(x=>igName(x?.value)).find(Boolean)||igName(item?.username)||igName(item?.title)||igName(item?.href)||igName(item))
-   insert(handle);const ts=Number(fields[0]?.timestamp);if(handle&&ts>0&&ts<1e11)dates[handle.toLowerCase()]=ts*1000
+   insert(handle);if(!item.isFan)detailsFor(handle,item);const ts=Number(fields[0]?.timestamp);if(handle&&ts>0&&ts<1e11)dates[handle.toLowerCase()]=ts*1000
   }
  }
  return {names:[...handles.values()],duplicates,skipped}
@@ -60,7 +67,7 @@ async function instagramZip(file,mode='import'){
   ensure(i+46+len<=size)
   const path=decode.decode(new Uint8Array(dir.buffer,i+46,len)).replaceAll('\\','/')
   const name=path.split('/').pop()
-  if((mode==="extras"?extraFile:mode==="fans"?fanFile:followingFile).test(name)&&(mode==="extras"||!path.includes('/')||/\/followers_and_following\//i.test(path))&&!path.startsWith('__MACOSX/')){
+  if(mode==='pics'?(/(?:^|\/)(avatars|profile_photos)\/@?[a-z0-9_.]+\.(jpg|jpeg|webp|png)$/i.test(path)&&!path.includes('..')):(mode==="extras"?extraFile:mode==="fans"?fanFile:followingFile).test(name)&&(mode==="extras"||!path.includes('/')||/\/followers_and_following\//i.test(path))&&!path.startsWith('__MACOSX/')){
    matches.push({name,start:dir.getUint32(i+42,true),bytes:dir.getUint32(i+20,true),raw:dir.getUint32(i+24,true),method:dir.getUint16(i+10,true),flags:dir.getUint16(i+8,true),crc:dir.getUint32(i+16,true)})
   }
   i+=46+len+dir.getUint16(i+30,true)+dir.getUint16(i+32,true)
@@ -92,6 +99,10 @@ async function instagramZip(file,mode='import'){
   }
   for(const b of out){crc^=b;for(let k=0;k<8;k++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}
   ensure(used===m.raw&&((~crc)>>>0)===m.crc)
+  if(mode==='pics'){
+   const ext=m.name.split('.').pop().toLowerCase()
+   pictureFiles.push(new File([out],m.name,{type:'image/'+(ext==='jpg'?'jpeg':ext)}));continue
+  }
   if(mode==="extras"){parseExtras(m.name,decode.decode(out));continue}
   const part=mode==="fans"?fanList(decode.decode(out)):instagramList(m.name,decode.decode(out))
   skipped+=part.skipped;duplicates+=part.duplicates
@@ -104,7 +115,7 @@ function fanList(text){
  const parsed=JSON.parse(text.replace(/^\uFEFF/,''))
  const items=Array.isArray(parsed)?parsed:parsed?.relationships_followers
  ensure(Array.isArray(items),'Choose all followers_*.json files from Instagram.')
- const result=instagramList('following.json',JSON.stringify(items.map(it=>({...it,string_list_data:it.string_list_data?.map(x=>({...x,timestamp:0}))}))))
+ const result=instagramList('following.json',JSON.stringify(items.map(it=>({...it,isFan:true,string_list_data:it.string_list_data?.map(x=>({...x,timestamp:0}))}))))
  ensure(!result.skipped,'Some followers could not be read. Enter the profile count instead.')
  return result
 }
@@ -136,7 +147,11 @@ onmessage=async({data:{files,text,p}})=>{
   for(const line of s.split(/\r?\n/)){
    if(!line.trim())continue
    const [h,...tags]=line.replaceAll('"','').split(',').map(x=>x.trim())
-   if(!/^(handle|username)$/i.test(h))add(h,tags.filter(Boolean).join(', '))
+   if(!/^(handle|username)$/i.test(h)){
+    const photo=tags.find(t=>/^https:\/\//i.test(t))
+    if(photo)detailsFor(h.replace(/^@/,''),{photo_url:photo})
+    add(h,tags.filter(t=>t&&t!==photo).join(', '))
+   }
   }
  }
  function merge(r,f){
@@ -146,8 +161,10 @@ onmessage=async({data:{files,text,p}})=>{
  if(text)lines(text)
  for(const file of files){
   const n=file.name
+  if(/\.(jpe?g|png|webp)$/i.test(n)){pictureFiles.push(file);continue}
   if(/\.zip$/i.test(n)&&p===0){
    merge(await instagramZip(file,'following'),await instagramZip(file,'fans'))
+   try{await instagramZip(file,'pics')}catch{warnings.push('Choose smaller photos separately.')}
    try{await instagramZip(file,'extras')}catch{warnings.push('Optional activity data could not be read.')}
    continue
   }
@@ -157,14 +174,15 @@ onmessage=async({data:{files,text,p}})=>{
   else if(p===0&&fanFile.test(n))merge(null,fanList(s))
   else if(p===0&&extraFile.test(n))parseExtras(n,s)
   else if(p===0&&/\.(json|html?)$/i.test(n))merge(instagramList(n,s))
-  else if(p===2&&/\.json$/i.test(n)){
-   const doc=JSON.parse(s),list=doc.Profile?.['Following List']?.Following||doc['Activity']?.['Following List']?.Following||doc['Following List']?.Following||doc.Following
-   ensure(Array.isArray(list),'No TikTok following list found. Try a handle list instead.')
-   list.forEach(x=>add(x.UserName||x.Username||x.username||''))
+  else if(/\.json$/i.test(n)){
+   const doc=JSON.parse(s),list=doc.Profile?.['Following List']?.Following||doc['Activity']?.['Following List']?.Following||doc['Following List']?.Following||doc.Following||doc.data||doc.following||(Array.isArray(doc)?doc:null)
+   ensure(Array.isArray(list),'No following list found. Try a handle list instead.')
+   list.forEach(x=>{const h=x.UserName||x.Username||x.username||x.handle||(typeof x==='string'?x:'')
+    if(typeof h==='string'){add(h);detailsFor(h.replace(/^@/,''),x)}else invalid++})
   }else throw Error('Use CSV or TXT for this platform.')
  }
  ensure(hasList||hasFans||hasRequests||hasActivity||requests.size||Object.keys(interactions).length,'No accounts found. Select a following list or paste handles.')
- postMessage({records:[...records.values()],fans:hasFans?[...fans]:null,dates,interactions,requests:[...requests],hasRequests,hasActivity,duplicates,invalid,warnings})
+ postMessage({pictureFiles,records:[...records.values()].map(x=>({...x,...profileInfo.get(x.h.toLowerCase())})),fans:hasFans?[...fans]:null,dates,interactions,requests:[...requests],hasRequests,hasActivity,duplicates,invalid,warnings})
  }catch(e){postMessage({error:e.message})}
 }
 

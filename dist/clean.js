@@ -11,7 +11,7 @@ function clean(){
  clearInterval(clockTimer)
  data.filter??={q:'',p:-1,type:'Pending',topic:'',scroll:0}
  const f=data.filter
- const topics=[...new Set([...data.yes,...data.no,...idx.current.flatMap(x=>x.tags)])].sort()
+ const topics=[...new Set([...data.yes,...data.no,...Object.values(data.rules||{}).flatMap(r=>r?[...r.yes,...r.no]:[]),...idx.current.flatMap(x=>x.tags)])].sort()
  main.innerHTML=intro('Clean',`<div class=line>${undoState?'<button onclick="undo()">Undo</button>':''}<button class=primary onclick="queueDialog()">Queue (${data.queue.length})</button></div>`)+
  `<div class=tabs>${['Quick','Swipe','Focus'].map((m,i)=>`<button class="${(swiping?data.focus?2:1:0)===i?'active':''}" onclick="cleanMode(${i})">${m}</button>`).join('')}</div>
  ${swiping&&data.focus?'':`<div class="line tools"><input class=grow type=search placeholder="Search accounts" aria-label="Search accounts" value="${esc(f.q)}" oninput="setFilter('q',this.value)"><select aria-label="Platform" onchange="setFilter('p',this.selectedIndex-1)">${opts(['All platforms',...platforms],platforms[f.p]||'All platforms')}</select></div>
@@ -104,6 +104,7 @@ function inspect(id){
  const {a}=x
  modal(a.name,`<div class="line wrap">${avatar(a)}<b>@${a.h}</b>${badge(x)}</div><p>${esc(x.reason)}</p><small>Evidence · ${esc(x.strength)}${a.since?' · Following since '+formatDate(a.since)+' ('+Math.max(0,Math.floor((Date.now()-a.since)/86400000))+' days)':''}${a.p===0&&data.followers?x.mutual?' · Mutual':' · Not in follower list':''}${interactionCount(a)?' · '+interactionCount(a)+' exported interactions':''}</small>
  ${profileLink(a)}
+ <button onclick="photoDialog('${id}')">Manage photo</button>
  <div class=tagset>${chips(x.tags)}</div><button onclick="tagDialog(['${id}'])">Edit topics or analyze text</button>
  ${actionable(x)?`<div class=pair><button class=good onclick="decide(['${id}'],'Keep')">Keep</button><button class=danger onclick="decide(['${id}'],'Queue')">Queue unfollow</button><button onclick="decide(['${id}'],'Protect')">Protect</button><button onclick="decide(['${id}'],'Later')">Later</button></div>`:''}
  ${data.locks[id]?`<button onclick="unlock('${id}')">Remove manual protection</button>`:x.protectedNow?`<button onclick="pin('${id}')">Keep protected if preferences change</button>`:''}
@@ -122,13 +123,13 @@ function tagDialog(ids){
  <button class=primary onclick="saveTags()">Save topics</button>`)
 }
 function suggestText(){
- const tags=classify(bio.value,[...data.yes,...data.no])
+ const pref=rules(data,idx.map.get(tagIds[0]).a.p),tags=classify(bio.value,[...pref.yes,...pref.no])
  tagText.value=split([tagText.value,...tags].join(',')).join(', ')
  analysisResult.textContent=tags.length?'Suggested '+tags.join(', ')+'. Review before saving.':'Insufficient evidence. Add topics manually.'
 }
 function saveTags(){
  remember('Tags')
- for(const id of tagIds){const a=idx.map.get(id).a;a.t=split((tagIds.length>1?a.t+',':'')+tagText.value).join(', ')}
+ for(const id of tagIds){const a=idx.map.get(id).a;a.confirmedTopics=true;a.t=split((tagIds.length>1?a.t+',':'')+tagText.value).join(', ')}
  logEvent('Tagged',tagIds);chosen.clear();selecting=false;save()
 }
 function queueDialog(id=data.queue[0]){

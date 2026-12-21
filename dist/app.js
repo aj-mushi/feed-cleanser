@@ -23,12 +23,14 @@ systemTheme.onchange=()=>data&&theme()
 function go(n){page=n;dlg.close();chosen.clear();paint();window.scrollTo(0,0)}
 function paint(){
  theme();dock.innerHTML=''
- bar.innerHTML=`<div class=brand><img src=icon.png alt="">Feed Cleanser</div><nav>${tabs.map((t,i)=>`<button class="${i===page?'active':''}" ${page===i?'aria-current=page':''} onclick="go(${i})">${svg(t)}${t}</button>`).join('')}</nav><button class=profile onclick="profileDialog()"><i></i><span>${esc(data.demo?'Demo profile':data.label)}</span>${svg('chev')}</button>`
+ bar.innerHTML=`<div class=brand><img src=icon.png alt="">Feed Cleanser</div><nav>${tabs.map((t,i)=>`<button class="${i===page?'active':''}" ${page===i?'aria-current=page':''} onclick="go(${i})">${svg(t)}${t}</button>`).join('')}</nav><button class=profile onclick="accountCenter()"><i></i><span>${esc(data.demo?'Demo profile':data.label)}</span>${svg('chev')}</button>`
  ;[home,clean,discover,insights,settings][page]()
 }
 function avatar(a){
  const n=[...a.h].reduce((v,x)=>v+x.charCodeAt(0),0)%6
- return `<span class=avatar style="background:${['#ccefe6','#ffdfd3','#dadffc','#fae9bb','#e8dbff','#cde8fb'][n]}">${esc(a.name.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase())}</span>`
+ const src=imageSource(data.photos?.[a.id])||(data.showRemote?imageSource(a.photo):'')
+ const picture=src?`<img alt="" src="${esc(src)}" loading=lazy referrerpolicy=no-referrer onerror="this.remove()">`:''
+ return `<span class=avatar style="background:${['#ccefe6','#ffdfd3','#dadffc','#fae9bb','#e8dbff','#cde8fb'][n]}">${esc(a.name.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase())}${picture}<i>${icon(a.p)}</i></span>`
 }
 function badge(x){
  const s=x.status,style=x.protectedNow?'blue':s==='Off topic'?'danger':s==='Queued'||s==='Later'?'amber':s==='Kept'?'good':''
@@ -67,10 +69,10 @@ function home(){
  <p>${fmt(c.done)} of ${fmt(data.mine.length)} resolved${c.queue?' · '+c.queue+' queued':''}</p>
  <button onclick="${data.focus?.ids?.length?'resumeFocus()':left?'go(1)':c.queue?'queueDialog()':'go(2)'}">${data.focus?.ids?.length?'Resume focus':left?c.done?'Continue cleaning':'Start cleaning':c.queue?'Open queue':'Discover creators'}</button></div>
  <div class=ring><svg viewBox="0 0 120 120"><circle cx=60 cy=60 r=52 fill=none stroke="#ffffff26" stroke-width=10 /><circle cx=60 cy=60 r=52 fill=none stroke="#8ff4cb" stroke-width=10 stroke-linecap=round pathLength=100 stroke-dasharray="${done} 100"/></svg><div><strong>${done}%</strong><small>resolved</small></div></div></div>
- ${snapshotCard()}
+ ${networks()}
  <div class=stack><div class=card><div class=spread><h2>Up next</h2><button class=subtle onclick="go(1)">View all</button></div>${next.map(x=>accountRow(x)).join('')||empty('Review complete','Check your queue or discover new accounts.')}${c.queue?`<button class="wide good hint" onclick="queueDialog()">Review queue (${c.queue})</button>`:''}</div>
  <div class=card><div class=spread><h2>More of</h2><button class=subtle onclick="prefs()">Edit topics</button></div><div class=tagset>${chips(data.yes)}</div></div></div>
- <div class=stack>${mixCard()}<div class=card><div class=spread><h3>Last import</h3><small>${formatDate(data.lastImport)}</small></div><button class="wide hint" style="margin-top:15px" onclick="go(3)">View insights</button></div></div></div>`
+ <div class=stack>${snapshotCard()}${mixCard()}<div class=card><div class=spread><h3>Last import</h3><small>${formatDate(data.lastImport)}</small></div><button class="wide hint" style="margin-top:15px" onclick="go(3)">View insights</button></div></div></div>`
 }
 const chips=a=>a.map(t=>`<span class="chip good">${esc(t)}</span>`).join('')||'<small>No topics selected</small>'
 function settings(){
@@ -78,7 +80,7 @@ function settings(){
  <div class=card><div class=spread><h2>Feed preferences</h2><button class=subtle onclick="prefs()">Edit tags</button></div><p class=hint>More of</p><div class="tagset hint">${chips(data.yes)}</div><p class=hint>Less of</p><div class="tagset hint">${chips(data.no).replaceAll('chip good','chip danger')}</div><button class="wide hint" style="margin-top:18px" onclick="editTargets()">Set target mix</button></div>
  <div class=card><h2>Appearance</h2><div class=tabs style="margin-top:16px">${['auto','light','dark'].map((t,i)=>`<button class="${data.theme===t?'active':''}" onclick="data.theme='${t}';save()">${['System','Light','Dark'][i]}</button>`).join('')}</div></div>
  <div class=card><h2>Install on iPhone</h2><p class=hint>In Safari, tap Share, then Add to Home Screen. Open once online before using offline. Export a backup before switching browsers.</p></div></div>
- <div class=stack><div class="card stack"><h2>Profiles &amp; privacy</h2><button onclick="profileDialog()">${svg('user')} ${esc(data.label)} · Manage profiles</button><button onclick="backupDialog()">Backup &amp; restore</button><button onclick="editCounts()">Instagram counts</button><small>Saved in this browser using ${db?'IndexedDB':'local storage'}. Clearing website data removes your lists. Each device has separate storage. Social actions happen manually on the platform.</small><button class=danger onclick="erase()">Delete this profile</button></div>
- <div class=card><h2>Feed Cleanser 4</h2><p class=hint>Your feed. Your rules. Your focus.</p><small class=hint>Local matching · Topic directory 4.1. No live account sync or automated unfollowing.</small></div></div></div>`
+ <div class=stack><div class="card stack"><h2>Profiles &amp; privacy</h2><button onclick="accountCenter()">${svg('user')} ${esc(data.label)} · Account center</button><button onclick="backupDialog()">Backup &amp; restore</button><button onclick="editCounts()">Instagram counts</button><small>Saved in this browser using ${db?'IndexedDB':'local storage'}. Clearing website data removes your lists. Each device has separate storage. Social actions happen manually on the platform.</small><button class=danger onclick="erase()">Delete this profile</button></div>
+ <div class=card><h2>Feed Cleanser 5</h2><p class=hint>Your feed. Your rules. Your focus.</p><small class=hint>Local matching · Optional encrypted sync. Review unfollows manually on each platform.</small></div></div></div>`
 }
-boot()
+boot().then(()=>{if(location.search==='?sync=1'&&data){history.replaceState(null,'','/');cloudDialog()}})

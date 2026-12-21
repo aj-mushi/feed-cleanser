@@ -70,7 +70,7 @@ function logEvent(label,ids=[]){
  if(data.events.length>2000)data.events.length=2000
 }
 function profileDialog(){
- modal('Local profiles',`<p>Keep different social accounts separate. Each profile has its own imports and preferences on this device.</p>${profiles.map((x,i)=>`<button class="${x.id===active?'good':''}" onclick="switchTo(${i})">${esc(x.label)}${x.id===active?' · Current':''}</button>`).join('')}<label>Profile name<input id=profileName maxlength=48 placeholder="Personal or work"></label><div class=pair><button onclick="renameProfile()">Rename current</button><button class=primary onclick="newProfile()">New profile</button></div>`)
+ modal('Workspaces',`<p>Separate personal and creative work. Each workspace includes all four platforms and its own preferences.</p>${profiles.map((x,i)=>`<button class="${x.id===active?'good':''}" onclick="switchTo(${i})">${esc(x.label)}${x.id===active?' · Current':''}</button>`).join('')}<label>Workspace name<input id=profileName maxlength=48 placeholder="Personal or work"></label><div class=pair><button onclick="renameProfile()">Rename current</button><button class=primary onclick="newProfile()">New workspace</button></div>`)
 }
 function renameProfile(){
  let t=profileName.value.trim();if(!t)return fail('Type a name first.')
@@ -104,8 +104,8 @@ function download(blob,name){
 function backupDialog(){
  modal('Encrypted backup',`<p>Save this profile as a password-protected file. Restore creates a separate profile. A lost passphrase cannot be recovered.</p><label>Passphrase<input type=password autocomplete=new-password id=phrase placeholder="At least 12 characters"></label><button class=primary onclick="backup(false)">Download backup</button><label>Restore a .feed file<input type=file id=restoreFile accept=".feed"></label><button onclick="backup(true)">Restore as new profile</button>`)
 }
-async function backup(restore){
- const pw=phrase.value,f=restoreFile.files[0],id=active
+async function backup(restore,cloud=null){
+ const field=phrase,pw=field.value,f=cloud||restoreFile.files[0],id=active
  if(pw.length<12)return fail('Use at least 12 characters.')
  if(restore&&(!f||f.size>64000000))return fail('Choose a backup under 64 MB.')
  try{
@@ -113,18 +113,25 @@ async function backup(restore){
   const salt=restore?bytes.slice(0,16):crypto.getRandomValues(new Uint8Array(16)),iv=restore?bytes.slice(16,28):crypto.getRandomValues(new Uint8Array(12))
   const raw=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveKey'])
   const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},raw,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
-  if(id!==active||!dlg.open)return
+  if(id!==active||!dlg.open||!field.isConnected)return
   if(!restore){
-   const out=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify({version:4,data})))
-   download(new Blob([salt,iv,out],{type:'application/octet-stream'}),'Feed-Cleanser-'+dayKey()+'.feed');dlg.close()
+   const out=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify({version:5,data})))
+   const blob=new Blob([salt,iv,out],{type:'application/octet-stream'})
+   if(cloud)return blob
+   if(blob.size>64000000)return fail('Reduce stored photos before backing up.')
+   download(blob,'Feed-Cleanser-'+dayKey()+'.feed');dlg.close()
   }else{
    const json=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv},key,bytes.slice(28))))
-   if(json.version!==4||![...json.data.mine,...Object.values(json.data.history)].every(a=>validAccount(a)&&a.id===a.p+'-'+a.h.toLowerCase()))throw Error()
+   if(![4,5].includes(json.version)||![...json.data.mine,...Object.values(json.data.history)].every(a=>validAccount(a)&&a.id===a.p+'-'+a.h.toLowerCase()))throw Error()
    const p=prepare(json.data)
    const numeric=v=>v==null||Number.isFinite(v)
    if(![p.instagram?.start,p.instagram?.end,p.instagram?.fans,p.instagram?.now,p.focus?.done,p.focus?.deadline,...Object.values(p.audits).flatMap(a=>[a.score,a.total])].every(numeric)
       ||!p.events.every(e=>Array.isArray(e.ids))||![p.requests,p.followers,p.lastDiff?.added,p.lastDiff?.confirmed,p.lastDiff?.removed,p.focus?.ids].every(v=>v==null||Array.isArray(v))
       ||!p.mine.every(a=>typeof a.h==='string'&&typeof a.name==='string')||typeof p.label!=='string')throw Error()
+   for(const s of Object.values(p.spaces||{}).flat()){
+    if(![...s.mine,...Object.values(s.history)].every(a=>validAccount(a)&&typeof a.name==='string'&&a.id===a.p+'-'+a.h.toLowerCase())||!Array.isArray(s.queue)||typeof s.handle!=='string'||![s.instagram?.start,s.instagram?.end,s.instagram?.fans,s.instagram?.now].every(numeric))throw Error()
+   }
+   if(!field.isConnected||!dlg.open)return
    makeIndex(p);newProfile(p);notify('Backup restored in a separate profile')
   }
  }catch{fail('Could not process the backup. Check the file and passphrase.')}

@@ -1,5 +1,5 @@
-const version='fc-v4-1'
-const files=['./index.html','./icon.png','./mobile.css','./manifest.webmanifest','./model.js','./topics.js','./storage.js','./imports.js','./clean.js','./explore.js','./app.js','./reader.js']
+const version='fc-v5-1'
+const files=['./index.html','./icon.png','./mobile.css','./manifest.webmanifest','./model.js','./topics.js','./storage.js','./imports.js','./clean.js','./explore.js','./app.js','./center.js','./sync.js','./reader.js']
 const urls=files.map(x=>new URL(x,self.registration.scope).href)
 self.addEventListener('install',e=>e.waitUntil(caches.open(version).then(c=>c.addAll(files)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('fc-v')&&k!==version).map(k=>caches.delete(k)))).then(()=>self.clients.claim())))
