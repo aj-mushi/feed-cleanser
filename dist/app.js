@@ -15,14 +15,71 @@ data.locks??={};data.audits??={}
 const following=()=>data.demo?samples:data.mine
 const glyphs=['M4 6h16M4 12h16M4 18h10','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M16 8l-3 5-5 3 3-5z','M3 12h4l3-8 4 16 3-8h4','M4 20V10m8 10V4m8 16v-7']
 function glyph(i){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+glyphs[i]+'"/></svg>'}
-const match=(a,terms)=>terms.filter(x=>split(a.t).some(y=>y.toLowerCase()===x.toLowerCase()))
-function verdict(a){if(data.locks[a.id])return "Protected";let y=match(a,data.yes),n=match(a,data.no);return y.length&&!n.length?'Keep':n.length&&!y.length?'Unfollow':'Review'}
+// Keep matching local and deterministic. Never infer a negative verdict from a name.
+const normalizeTopic=s=>s.normalize('NFKC').toLowerCase().trim().replace(/^[@#]/,'').replace(/[._\s-]+/g,' ').trim()
+const compact=s=>normalizeTopic(s).replaceAll(' ','')
+const synonyms=new Map()
+for(const group of [
+ ['AI','A.I.','artificial intelligence ai','ai artificial intelligence','Artificial intelligence','Artificial intelligence (AI)','AI (Artificial Intelligence)'],
+ ['Football','Soccer'],['Technology','Tech'],['Data analytics','Data analysis'],
+ ['Books','Reading'],['Gaming','Video games'],['EA FC','EA Sports FC','EAFC']
+])for(const t of group)synonyms.set(normalizeTopic(t),normalizeTopic(group[0]))
+const keyOf=s=>synonyms.get(normalizeTopic(s))||normalizeTopic(s)
+const knownTopics=new Map()
+function register(tags,handles){
+ for(const h of handles.split(' '))knownTopics.set(h,split(tags).map(keyOf))
+}
+register('AI,ChatGPT,OpenAI','chatgpt chatgptapp chatgptopenai openai openaichatgpt openaiinc chatgptofficial openaiofficial')
+register('AI,Claude,Anthropic','claude claudeai claudeapp claudeanthropic claudeaianthropic anthropic anthropicai anthropicclaude claudeofficial claudeaiapp claudeappai claudeaibyanthropic claudebyanthropic')
+register('AI,Google Gemini,Gemini','googlegemini googlegeminiapp googlegeminiai geminiapp geminiai geminibygoogle geminigoogle')
+register('AI,DeepMind','googledeepmind deepmind deepmindai')
+register('AI','perplexityai perplexity mistralai huggingface metaai grok xai deepseek deepseekai midjourney cursorai stabilityai')
+register('Data analytics,Excel','msexcel microsoftexcel excelisfun')
+register('Data analytics,Power BI','powerbi microsoftpowerbi')
+register('Football','manchesterunited manutd premierleague fifaworldcup fifacom championsleague uefa laliga')
+register('Football,Gaming,EA FC','easportsfc easportsfifa')
+const directory=new Map(seed.map(a=>[a.id,a.t]))
+const memo=new WeakMap()
+function evidence(a){
+ const cached=memo.get(a)
+ if(cached&&cached.original===a.t)return cached
+ const tags=new Set(split(a.t).map(keyOf))
+ const inferred=new Set(split(directory.get(a.id)||'').map(keyOf))
+ for(const label of [a.h,a.name,...split(a.t)]){
+  const id=compact(label)
+  for(const t of knownTopics.get(id)||[])inferred.add(t)
+  const words=normalizeTopic(label).split(' ')
+  for(const word of words)if(word.length>=3||word==='ai')inferred.add(keyOf(word))
+  if(words.some(word=>['openai','chatgpt','claudeai','anthropic','geminiapp','googlegemini'].includes(word)))inferred.add('ai')
+  if(['machinelearning','generativeai','genai','aitools','deeplearning','largelanguagemodels','artificialintelligence'].includes(id))inferred.add('ai')
+ }
+ const record={tags,inferred,original:a.t,handle:compact(a.h),name:compact(a.name)}
+ memo.set(a,record)
+ return record
+}
+function match(a,terms,positive=terms===data.yes){
+ const e=evidence(a)
+ return terms.filter(t=>{
+  const key=keyOf(t)
+  if(!key)return false
+  if(e.tags.has(key))return true
+  if(!positive)return false
+  const clean=compact(t)
+  return e.inferred.has(key)||clean===e.handle||clean===e.name
+ })
+}
+function verdict(a){
+ if(data.locks[a.id])return 'Protected'
+ if(match(a,data.yes).length)return 'Keep'
+ return match(a,data.no).length?'Unfollow':'Review'
+}
+const safe=a=>!!data.locks[a.id]||match(a,data.yes).length>0
 function persist(){try{localStorage.setItem('fc1',JSON.stringify(data))}catch{alert('Browser storage unavailable or full. Changes are temporary.')}}
 function save(){cleanQueue();persist();dlg.close();render()}
 function go(t){tab=t;filter=-1;render()}
 function render(){
  if(!data.demo&&!data.instagram&&igAccounts().length){data.instagram={start:igAccounts().length};persist()}
- cleanQueue();selecting=false;picks.clear();multi.innerHTML=dock.innerHTML="" ;
+ const oldLength=data.queue?.length||0;cleanQueue();if(oldLength!==data.queue.length)persist();selecting=false;picks.clear();multi.innerHTML=dock.innerHTML="" ;
 nav.innerHTML=['Review','Discover','Activity','Audit'].map((x,i)=>'<button class="'+(i===tab?'on':'')+'" onclick="go('+i+')">'+glyph(i)+x+'</button>').join('')
 mode.textContent=data.demo?'Demo data':'My accounts'
 title.textContent=['Following review','Discover','Activity','Monthly audit'][tab]
@@ -33,23 +90,81 @@ resultFilter.classList.toggle('hide',tab===3)
 dashboard()
 if(tab===3)return
 filters.innerHTML=['All platforms',...platforms].map((x,i)=>'<button class="'+(filter===i-1?'active':'')+'" onclick="filter='+(i-1)+';render()">'+(i?icon(i-1):glyph(0))+(i?x:'All')+'</button>').join('')+'<input type=search class="search end" id=query placeholder="Search accounts" aria-label="Search accounts" oninput="list()">'
-resultFilter.innerHTML=(tab===0?['All suggestions','Keep','Review','Unfollow','Protected']:tab===1?['Matches','All topics']:['All decisions','Kept','Unfollowed','Followed','Skipped']).map(x=>'<option>'+x+'</option>').join('')
+resultFilter.innerHTML=(tab===0?['Cleanup','Review','Unfollow','Protected']:tab===1?['Matches','All topics']:['All decisions','Kept','Unfollowed','Followed','Skipped']).map(x=>'<option>'+x+'</option>').join('')
 list()}
-function list(){if(tab===3)return;toolbar();
+function list(){if(tab===3)return;
 let f=following(),hist=data.history,q=query.value.trim().toLowerCase()
-visible=(tab===2?Object.values(hist).reverse():tab?seed.filter(a=>!f.some(b=>b.id===a.id)).sort((a,b)=>rank(b)-rank(a)):f).filter(a=>(filter<0||filter===a.p)&&(!q||[a.name,'@'+a.h,a.t].join(' ').toLowerCase().includes(q))&&(tab===2||!hist[a.id]||(!tab&&data.locks[a.id]))&&(tab===1?resultFilter.selectedIndex||verdict(a)==='Keep':!resultFilter.selectedIndex||resultFilter.value===(tab===2?a.decision:verdict(a))))
+const pool=tab===2?Object.values(hist).reverse():tab?seed.filter(a=>!f.some(b=>b.id===a.id)).sort((a,b)=>rank(b)-rank(a)):f
+visible=pool.filter(a=>{
+ if(filter>=0&&filter!==a.p)return false
+ if(q&&![a.name,'@'+a.h,a.t,...match(a,data.yes)].join(' ').toLowerCase().includes(q))return false
+ if(tab===2)return !resultFilter.selectedIndex||resultFilter.value===a.decision
+ if(tab===1)return !hist[a.id]&&(resultFilter.selectedIndex||verdict(a)==='Keep')
+ if(hist[a.id]&&!(resultFilter.value==='Protected'&&hist[a.id].decision==='Kept'))return false
+ return cleanupFilter(a)
+})
+toolbar()
 count.textContent=visible.length+' account'+(visible.length===1?'':'s')
 rows.innerHTML=visible.length?'<div class="row thead"><span>Account</span><span>Platform</span><span class=topic>Topic</span><span>'+['Suggestion','Relevance','Decision'][tab]+'</span><span>Action</span></div>'+visible.map((a,i)=>{
-let v=tab===2?a.decision:tab?({Keep:'Match',Review:'Review',Unfollow:'Less of'}[verdict(a)]):verdict(a)
-return '<div class=row><div class="flex who">'+picker(a,i)+'<span class=avatar style="background:'+['#f9dedb','#e5defa','#d3efe9','#dceafb','#ffeacc'][i%5]+'">'+esc(a.name.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase())+'</span><div><b>'+esc(a.name)+'</b><small>@'+esc(a.h)+'</small></div></div><div class="flex platform">'+icon(a.p)+platforms[a.p]+'</div><span class="topic muted" style="overflow-wrap:anywhere">'+esc(split(a.t)[0]||'Unknown')+'</span><span class="tag '+(v==='Protected'?'blue':['Match','Keep','Kept','Followed'].includes(v)?'green':['Less of','Unfollow','Unfollowed'].includes(v)?'red':'')+'">'+v+'</span><button class=action onclick="detail('+i+')">'+['Review','View profile','Details'][tab]+'</button></div>'}).join(''):'<div class=empty><b>No accounts in this view</b><p>'+(tab===1?'Try All topics or search on a platform below.':tab?'Your decisions will appear here.':'Adjust filters or import a following list.')+'</p></div>'
+let v=!tab&&verdict(a)==='Keep'?'Auto-protected':tab===2?a.decision:tab?({Keep:'Match',Review:'Review',Unfollow:'Less of'}[verdict(a)]):verdict(a)
+return '<div class=row><div class="flex who">'+picker(a,i)+'<span class=avatar style="background:'+['#f9dedb','#e5defa','#d3efe9','#dceafb','#ffeacc'][i%5]+'">'+esc(a.name.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase())+'</span><div><b>'+esc(a.name)+'</b><small>@'+esc(a.h)+'</small></div></div><div class="flex platform">'+icon(a.p)+platforms[a.p]+'</div><span class="topic muted" style="overflow-wrap:anywhere">'+esc(match(a,data.yes)[0]||split(a.t)[0]||'Unknown')+'</span><span class="tag '+(['Protected','Auto-protected'].includes(v)?'blue':['Match','Keep','Kept','Followed'].includes(v)?'green':['Less of','Unfollow','Unfollowed'].includes(v)?'red':'')+'">'+v+'</span><button class=action onclick="detail('+i+')">'+['Review','View profile','Details'][tab]+'</button></div>'}).join(''):'<div class=empty><b>No accounts in this view</b><p>'+(tab===1?'Try All topics or search on a platform below.':tab?'Your decisions will appear here.':'Adjust filters or import a following list.')+'</p></div>'
 if(tab===1){let term=query.value.trim()||data.yes[0]||'';if(term)rows.innerHTML+='<div class="empty chips" style="justify-content:center">Search for “'+esc(term)+'” on '+['https://www.instagram.com/explore/search/keyword/?q=','https://www.threads.com/search?q=','https://www.tiktok.com/search/user?q=','https://x.com/search?f=user&q='].map((url,i)=>filter<0||filter===i?'<a target=_blank rel=noreferrer href="'+url+encodeURIComponent(term)+'">'+platforms[i]+'</a>':'').join('')+'</div>'}
 }
 function modal(t,html){dt.textContent=t;body.innerHTML=html;err.textContent='';dlg.showModal()}
-function prefs(){modal('Feed preferences','<p>Separate topics with commas. Each topic matches a complete tag, ignoring capitalization.</p><label>More of<input id=yes value="'+esc(data.yes.join(', '))+'"></label><label>Less of<input id=no value="'+esc(data.no.join(', '))+'"></label><button class=primary onclick="data.yes=split(yes.value);data.no=split(no.value);save()">Save preferences</button>')}
+let drafts
+const suggestions=['AI','Data analytics','Football','Technology','Books','Gaming','EA FC','Travel','Photography','Entrepreneurship','Fitness','Music','Science','Gossip','Drama','Clickbait']
+function prefs(){
+ drafts=[...['yes','no'].map(k=>[...data[k]])]
+ modal('Feed preferences','<div class=editor><p>Accounts matching More of stay protected, even when they also match Less of.</p>'+
+ ['More of','Less of'].map((name,i)=>'<section><b>'+name+'</b><div class=tagset id="group'+i+'"></div><div class=compose><textarea rows=1 aria-label="'+name+'" id="entry'+i+'" placeholder="Type a topic" enterkeyhint="done" onkeydown="enterTag(event,'+i+')" oninput="resizeTag(this)"></textarea><button onclick="appendTags('+i+')">Add</button></div><div id="suggest'+i+'" class=tagset></div></section>').join('')+
+ '<small>Press Return to add a tag or paste several separated by commas. Tap × to remove one.</small><div class=stickySave><small role=status id=impact></small><button class=primary onclick="applyTags()">Save preferences</button></div></div>')
+ paintTags()
+ dlg.scrollTop=0
+}
+function resizeTag(el){
+ el.style.height='auto'
+ el.style.height=Math.min(160,el.scrollHeight+2)+'px'
+}
+function enterTag(event,i){
+ if(!event.isComposing&&['Enter',','].includes(event.key)){
+  event.preventDefault();appendTags(i)
+ }
+}
+function appendTags(i,extra='',refresh=true){
+ const field=document.getElementById('entry'+i)
+ for(const piece of (extra||field.value).split(/[,\n;]+/)){
+  const t=piece.trim().replace(/\s+/g,' ')
+  if(keyOf(t)&&!drafts[i].some(x=>keyOf(x)===keyOf(t)))drafts[i].push(t)
+ }
+ if(!extra){field.value='';resizeTag(field)}
+ if(refresh){paintTags();if(!extra)field.focus()}
+}
+function removeTag(i,j){drafts[i].splice(j,1);paintTags()}
+function paintTags(){
+ drafts.forEach((items,i)=>{
+  document.getElementById('group'+i).innerHTML=items.map((t,j)=>'<button aria-label="Remove '+esc(t)+'" onclick="removeTag('+i+','+j+')">'+esc(t)+' <span aria-hidden=true>×</span></button>').join('')
+  document.getElementById('suggest'+i).innerHTML=suggestions.map((t,j)=>[t,j]).filter(([t])=>!drafts.flat().some(x=>keyOf(x)===keyOf(t))).sort((a,b)=>i?b[1]-a[1]:a[1]-b[1]).slice(0,4).map(([t,j])=>'<button onclick="appendTags('+i+',suggestions['+j+'])">+ '+t+'</button>').join('')
+ })
+ const conflict=drafts[1].some(t=>drafts[0].some(x=>keyOf(x)===keyOf(t)))
+ const total=following().filter(a=>!data.locks[a.id]&&!data.history[a.id]&&match(a,drafts[0],true).length).length
+ impact.textContent=total+' automatically protected by More of'+(conflict?' · Duplicate topics stay in More of.':'')
+}
+function applyTags(){
+ appendTags(0,'',false);appendTags(1,'',false)
+ data.yes=drafts[0]
+ data.no=drafts[1].filter(t=>!data.yes.some(x=>keyOf(x)===keyOf(t)))
+ save()
+}
+function cleanupFilter(a){
+ const v=verdict(a)
+ if(resultFilter.value==='Protected')return v==='Keep'||v==='Protected'
+ if(resultFilter.value==='Cleanup')return !safe(a)
+ return v===resultFilter.value
+}
 function detail(i){
 let a=visible[i];if(tab===0)return inspect(i,a);let y=match(a,data.yes),n=match(a,data.no),fake=a.h.endsWith('example')&&samples.includes(a)
 modal(a.name,'<p>'+platforms[a.p]+' · @'+esc(a.h)+'</p><b>'+esc(a.t||'No topics yet')+'</b><p>'+esc([y.length?'More of — '+y.join(', '):'',n.length?'Less of — '+n.join(', '):''].filter(Boolean).join(' / ')||'No matching topics. Check the profile before deciding.')+(y.length&&n.length?' Mixed match. Review manually.':'')+'</p>'+(tab===2?'<p>Recorded as '+a.decision+'. Undo only changes this log.</p><button class=primary onclick="delete data.history[visible['+i+'].id];save()">Undo decision</button>':(fake?'<p>Fictional demo profile</p>':'<a target=_blank rel=noreferrer href="'+urls[a.p]+a.h+'">Open on '+platforms[a.p]+'</a>')+(!tab?'<label>Account topics<input id=tags value="'+esc(a.t)+'"></label><button onclick="visible['+i+'].t=tags.value;save()">Update topics</button>':'')+'<p>'+(data.demo?'Demo decisions stay here. ':'')+'Follow or unfollow in the social app first. These buttons only record your decision.</p><div class=flex>'+ (tab?['Skipped','Followed']:['Kept','Unfollowed']).map(x=>'<button onclick="record('+i+',this.innerText)">'+x+'</button>').join('')+'</div>'))}
-function record(i,decision){let a=visible[i];data.history[a.id]={...a,decision};save()}
+function record(i,decision){let a=visible[i];if(decision==='Unfollowed'&&safe(a))return;data.history[a.id]={...a,decision};save()}
 function importer(){
  modal('Import accounts','<label>Platform<select id=platform onchange="importerMode()">'+platforms.map(x=>'<option>'+x+'</option>').join('')+'</select></label><p id=guide></p><input id=pick type=file aria-label="Choose following list" onchange="readFile(this)"><p id=feedback role=status></p><small>Files are read on this device. '+(data.demo?'Importing replaces demo accounts and activity.':'New accounts merge into your list. Existing tags and protection are kept for Instagram exports.')+'</small><details id=manual style="margin-top:16px"><summary>Paste or edit handles</summary><label>One account per line<textarea id=lines rows=5 placeholder="@username, Football, Gaming&#10;@anothername, Books" oninput="feedback.textContent=err.textContent=\'\'"></textarea></label></details><button id=bring class=primary onclick="add()">Import list</button>')
  importerMode()
@@ -206,11 +321,11 @@ function rank(a){
 }
 function inspect(i,a){
  const locked=!!data.locks[a.id],y=match(a,data.yes),n=match(a,data.no)
- let reason=locked?'Protected accounts are excluded from cleanup suggestions.':y.length&&n.length?'Mixed match. Decide which topics matter more.':y.length?'Matches your interests.':n.length?'Matches topics you want to see less often.':'No matching tags. Add topics or analyze text below.'
+ let reason=locked?'Manually protected. This stays on until you remove it.':y.length?'Automatically protected by More of. This match takes priority over Less of.':n.length?'Matches topics you want to see less often.':'No matching tags. Add topics or analyze text below.'
  modal(a.name,'<p>'+platforms[a.p]+' · @'+esc(a.h)+'</p><b>'+verdict(a)+'</b> · '+reason+'<p>'+esc([y.length?'More of — '+y.join(', '):'',n.length?'Less of — '+n.join(', '):''].filter(Boolean).join(' / '))+'</p>'+
  (samples.includes(a)&&a.h.endsWith('example')?'<small>Fictional demo profile</small>':'<a target=_blank rel=noreferrer href="'+urls[a.p]+a.h+'">Open on '+platforms[a.p]+'</a>')+
  '<button style="width:100%" onclick="protect('+i+')">'+(locked?'Remove protection':'Protect account')+'</button><details style="margin-top:16px"><summary>Analyze bio or post text</summary><textarea id=copyText placeholder="Paste text you have permission to use"></textarea><small>English topic classifier. Text stays on this device and is discarded when you close this panel.</small><button onclick="analyze()">Suggest topics</button><p id=inferred aria-live=polite></p></details><label>Account topics<input id=tags value="'+esc(a.t)+'"></label><button onclick="visible['+i+'].t=tags.value;save()">Save topics</button>'+
- (locked?'':'<p>Make changes in the social app first. Record your decision here.</p><div class=flex><button onclick="record('+i+',this.innerText)">Kept</button><button onclick="record('+i+',this.innerText)">Unfollowed</button></div>'))
+ (locked||y.length?'':'<p>Make changes in the social app first. Record your decision here.</p><div class=flex><button onclick="record('+i+',this.innerText)">Kept</button><button onclick="record('+i+',this.innerText)">Unfollowed</button></div>'))
 }
 function analyze(){
  const guesses=classify(copyText.value,[...data.yes,...data.no])
@@ -248,9 +363,10 @@ function dashboard(){
 function snapshot(){
  const d=new Date();data.audits[d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')]=stats();save()
 }
-function explain(){modal('Following alignment','<p>Aligned accounts divided by aligned plus off-topic accounts. Mixed, untagged, unmatched and protected accounts stay out of the score.</p><p>This estimates your following mix from tags and recorded changes. It cannot measure which posts actually appeared in your feed.</p><button class=primary onclick="dlg.close();go(3)">See monthly audit</button>')}
+function explain(){modal('Following alignment','<p>Aligned accounts divided by aligned plus off-topic accounts. More of matches count as aligned. Unmatched and manually protected accounts stay out of the score.</p><p>This estimates your following mix from tags and recorded changes. It cannot measure which posts actually appeared in your feed.</p><button class=primary onclick="dlg.close();go(3)">See monthly audit</button>')}
 const skin=document.createElement('style')
-skin.textContent=`
+skin.textContent=`.editor section{margin:18px 0}.editor p{font-size:15px}.editor .tagset,.editor .compose{display:flex;gap:7px;flex-wrap:wrap;margin:9px 0}.editor button{margin:0;min-height:40px}.editor .tagset button{font-size:14px;max-width:100%;padding:7px 12px;border-radius:24px;white-space:normal;overflow-wrap:anywhere;text-align:left;background:#def6ed;color:#075a48;border-color:#b7e7d7;gap:7px}.editor .tagset button span{font-size:20px;line-height:1}.editor #group1 button{background:#fff0ee;border-color:#f6d2cb;color:#923c35}.editor [id^=suggest] button{color:#455c70;background:#f6f8fa;border-color:#dce3ea;font-weight:500;min-height:36px}.editor .compose textarea{flex:1;resize:none;min-height:46px;font:inherit;font-size:16px;line-height:1.4;min-width:0;padding:10px;scroll-margin-block:80px}.editor .compose button{background:#102c40;color:white;align-self:flex-end;min-height:46px}.editor .stickySave{background:white;position:sticky;bottom:-1px;padding:10px 0 2px;box-shadow:0 -7px 10px white}.editor .stickySave button{margin-top:7px}.editor .stickySave small{color:#08674f;font-weight:600}.panel .chip{white-space:normal;overflow-wrap:anywhere;max-width:100%}.editor textarea:focus{outline:2px solid #008466}
+
 .igcard{margin:16px 0;border-radius:20px;background:radial-gradient(ellipse at 105% 0,#175d68,transparent 56%),#11293e;color:white;padding:17px 20px;font-variant-numeric:tabular-nums}
 .igcard svg{stroke:#73ecc9}.igcard button{background:#ffffff14;border-color:#ffffff35;color:white;font-size:14px;padding:6px 12px;min-height:36px}
 .igcard .numbers{display:grid;grid-template-columns:1.35fr 1fr 1fr .85fr;gap:4px 8px;text-align:right;align-items:center;margin:12px 0;font-size:clamp(14px,3.9vw,18px)}
@@ -266,7 +382,7 @@ count.closest('.top').insertAdjacentHTML('afterend','<div id="multi"></div>')
 document.body.insertAdjacentHTML('beforeend','<div id="dock"></div>')
 let selecting=false,picks=new Set()
 const igAccounts=()=>following().filter(a=>a.p===0)
-const eligible=a=>a&&a.p===0&&!data.locks[a.id]&&!data.history[a.id]
+const eligible=a=>a&&a.p===0&&!safe(a)&&!data.history[a.id]
 function igChange(){
  let plus=0,minus=0
  for(const a of Object.values(data.history))if(a.p===0){
@@ -286,7 +402,7 @@ function igCard(){
   const diff=x==null||y==null?'—':(y>x?'+':'')+fmt(y-x)
   return '<strong>'+label+'</strong><b>'+fmt(x)+'</b><b>'+fmt(y)+'</b><em>'+diff+'</em>'
  }
- const reviewed=accounts.filter(a=>data.history[a.id]||data.locks[a.id]).length
+ const reviewed=accounts.filter(a=>data.history[a.id]||safe(a)).length
  return '<section class=igcard><div class=flex>'+icon(0)+'<strong>Instagram · '+(data.demo?'Demo':'Cleanup')+'</strong><button class=end onclick="editCounts()">Edit counts</button></div>'+
  '<div class=numbers><span></span><span>Before</span><span>After</span><span>Change</span>'+line('Followers',c.fans,c.now)+line('Following',start,end)+'</div>'+
  '<small>'+(estimated?'Estimated following count based on your log.':'After shows your saved following count.')+((c.fans==null||c.now==null)?' Add missing counts in Edit counts.':'')+'</small>'+
@@ -367,9 +483,13 @@ function togglePick(i,checked){
 }
 function toolbar(){
  multi.innerHTML=dock.innerHTML=''
- if(tab||filter>0||!igAccounts().length)return
+ if(tab)return
+ if(resultFilter.value==='Protected'){selecting=false;picks.clear();multi.innerHTML='<small>Auto-protected accounts match More of. Manual protection stays on until you remove it.</small>';return}
+ const protectedCount=following().filter(a=>(filter<0||filter===a.p)&&safe(a)&&(!data.history[a.id]||data.history[a.id].decision==='Kept')).length
+ if(protectedCount)multi.innerHTML='<button onclick="resultFilter.selectedIndex=3;query.value=String();list()">Protected ('+protectedCount+')</button>'
+ if(filter>0||!igAccounts().length)return
  const n=data.queue.length
- multi.innerHTML='<button onclick="selecting=!selecting;picks.clear();list()">'+(selecting?'Cancel':'Select accounts')+'</button>'+
+ multi.innerHTML+='<button onclick="selecting=!selecting;picks.clear();list()">'+(selecting?'Cancel':'Select accounts')+'</button>'+
  (selecting?'<button onclick="selectVisible()">Select visible</button>':'')+
  (n?'<button class=primary onclick="runQueue()">Queue ('+n+')</button>':'<small>Instagram only</small>')
  if(selecting)dock.innerHTML='<b>'+picks.size+' selected</b><button class=bare onclick="picks.clear();list()">Clear</button><button '+(picks.size?'':'disabled')+' onclick="confirmQueue()">Unfollow…</button>'
