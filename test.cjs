@@ -1,0 +1,8 @@
+const assert = require('node:assert/strict')
+const classify = require('./dist/model.js')
+assert.deepEqual(classify('Excel SQL statistics'),['Data analytics'])
+assert.deepEqual(classify('celebrity gossip'),['Gossip'])
+assert.deepEqual(classify('unfamiliar words'),[])
+assert.deepEqual(classify('I like pottery',['Pottery']),['Pottery'])
+assert.deepEqual(classify('goalkeeper'),[])
+console.log('Five classification tests passed')
