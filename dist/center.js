@@ -13,7 +13,7 @@ function networks(){
 function accountCenter(){
  modal('Account center',`<div class="mini spread"><div><b>${esc(data.label)}</b><small>${data.demo?'Demo':'Local workspace'} · ${idx.total} following</small></div><button onclick="profileDialog()">Switch</button></div>
  ${platforms.map((n,p)=>`<button class=spread onclick="manageNet(${p})">${icon(p)} <span class=grow>${n}</span><small class=clip>${owner(p)?'@'+esc(owner(p)):netStats(p)[0]+' following'}</small> ›</button>`).join('')}
- <button onclick="profileDialog()">Manage workspaces</button><button onclick="topicIdeas()">Suggested topics</button>
+ <button class=primary onclick="socialHub()">Connect accounts</button><button onclick="profileDialog()">Manage workspaces</button><button onclick="topicIdeas()">Suggested topics</button>
  <button onclick="photoDialog()">Profile photos</button>
  <button class=primary onclick="cloudDialog()">${liveSync?"Manage automatic sync":"Sign-in &amp; encrypted sync"}</button>
  <small>Continue as a guest or sign in to transfer a workspace.</small>`)

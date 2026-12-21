@@ -151,7 +151,7 @@ function finishQueue(id,yes){
  if(yes)data.history[id]={...x.a,decision:'Unfollowed',at:Date.now()}
  logEvent(yes?'Unfollowed':'Dequeued',[id]);save()
  if(data.queue.length)queueDialog()
- else notify('Queue complete')
+ else {notify('Queue complete');if(yes&&countLog(x.a.p).some(r=>r.link))syncProfiles(true,x.a.p)}
 }
 function focusOptions(){
  const s=data.focus

@@ -69,3 +69,65 @@ assert.equal((await (await request('a')).arrayBuffer()).byteLength,110)
 assert.equal((await request('a','DELETE','v1')).status,200)
 assert.equal((await request('a')).status,404)
 console.log('Account isolation, preferences, photo parsing, encrypted round trip and mock vault checks passed')
+
+await new AsyncFunction('assert',read('counts')+`
+assert.deepEqual(scanNumbers('10 posts 1,245 followers 311 following'),{fans:1245,out:311})
+assert.deepEqual(scanNumbers('10 1,245 311 posts followers following'),{fans:1245,out:311})
+assert.deepEqual(scanNumbers('311 1245 Following Followers'),{fans:1245,out:311})
+assert.deepEqual(scanNumbers('1.2K followers 311 following'),{})
+`)(assert)
+const origin='https://feed-cleanser-ajm-482.cherryredwood256.chatgpt.site'
+const mock=new Map(),e={BUCKET:{
+ head:k=>mock.get(k),get:k=>mock.get(k),delete:keys=>keys.forEach(k=>mock.delete(k)),
+ put(k,b,{onlyIf:o}={}){
+ if(o?.etagDoesNotMatch&&mock.has(k)||o?.etagMatches&&mock.get(k)?.etag!==o.etagMatches)return null
+ const f={arrayBuffer:()=>b,etag:crypto.randomUUID()};mock.set(k,f);return f
+ }}}
+const req=(path,user='test',link='',from=origin)=>api(new Request(origin+'/api/social/'+path,{method:path==='status'||path.includes('return?')?'GET':'POST',headers:{Origin:from,'X-Connection':link,'X-Feed-Action':'social',...(user?{'oai-authenticated-user-id':user}:{})}}),e)
+assert.equal((await req('status','')).status,200)
+assert.equal((await req('instagram/start','')).status,401)
+assert.equal((await req('instagram/start')).status,503)
+assert.equal((await req('instagram/start','test','','https://other.example')).status,403)
+const oldFetch=globalThis.fetch,oldNow=Date.now
+let clock=oldNow(),up=false,failed=false,refreshes=0
+Date.now=()=>clock
+globalThis.fetch=async(url,opts)=>{
+ if(failed)return new Response('',{status:429})
+ if(url.includes('token')){
+ if(opts.body?.get('grant_type')==='refresh_token'||url.includes('refresh_access_token'))refreshes++
+ return Response.json({access_token:'dummy-access',refresh_token:'dummy-refresh',expires_in:7200})
+ }
+ assert.equal(opts.headers.Authorization,'Bearer dummy-access')
+ const u={id:'123',username:'example',followers_count:up?105:100,follows_count:25}
+ if(url.includes('threads_insights'))return Response.json({data:[{name:'followers_count',total_value:{value:u.followers_count}}]})
+ if(url.includes('tiktok'))return Response.json({data:{user:{open_id:u.id,username:u.username,follower_count:u.followers_count,following_count:25}}})
+ if(url.includes('api.x.com'))return Response.json({data:{...u,public_metrics:{...u,following_count:25}}})
+ return Response.json(u)
+}
+for(const [i,n] of ['instagram','threads','tiktok','x'].entries()){
+ up=false
+ e[n.toUpperCase()+'_CLIENT_ID']='sample';e[n.toUpperCase()+'_CLIENT_SECRET']=crypto.randomUUID()
+ const auth=new URL((await (await req(n+'/start')).json()).url)
+ if(i===3)assert.equal(auth.searchParams.get('code_challenge_method'),'S256')
+ const back=n+'/return?code=test&state='+auth.searchParams.get('state')
+ assert.equal((await req(back,'other')).headers.get('Location'),'/?connections=expired')
+ assert.equal((await req(back)).headers.get('Location'),'/?connections=linked')
+ assert.equal((await req(back)).headers.get('Location'),'/?connections=expired')
+ const readRow=async(user)=>(await (await req('status',user)).json()).rows[i]
+ const r=await readRow()
+ assert.equal(r.fans,100);assert.equal(r.out,i===1?null:25);assert.equal(r.access,undefined)
+ assert.equal((await readRow('other')).h,undefined)
+ assert.equal((await req(n+'/refresh','test','wrong')).status,409)
+ for(const v of mock.values())assert(!Buffer.from(v.arrayBuffer()).includes('dummy-access'))
+ clock+=7300000;up=true
+ assert.equal((await (await req(n+'/refresh','test',r.link)).json()).fans,105)
+ clock+=70000;failed=true
+ assert.equal((await req(n+'/refresh','test',r.link)).status,502)
+ assert.equal((await readRow()).fans,105);failed=false
+ assert.equal((await req(n+'/remove')).status,200)
+ assert.equal((await readRow()).link,undefined)
+}
+assert.equal(refreshes,4)
+globalThis.fetch=oldFetch;Date.now=oldNow
+console.log('Mock authorization, access renewal, isolation, retry safety, disconnect and screenshot tests passed')
+
