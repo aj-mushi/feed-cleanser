@@ -152,8 +152,8 @@ async function socialHub(note=''){
  modal('Account sync',`${note?'<b role=status>'+esc(note)+'</b>':''}<small>${help}</small>
  ${result?.guest&&available?'<a class=primary target=_top href="/signin-with-chatgpt?return_to=%2F%3Fconnections%3Dopen">Sign in with ChatGPT</a>':''}
  ${platforms.map((n,p)=>{
- const r=linksView[p],state=r?.reset?'Reconnect required':r?.h?'@'+esc(r.h)+' · '+stamp(r.at):!result?'Offline':!r?.ready?'Setup required':result.guest?'Sign in first':'Ready to connect'
- return `<button class=spread onclick="linkDetails(${p})">${icon(p)}<span class=grow>${n}<small>${state}</small></span>${attached(p,r)?'<span class="chip good">Linked</span>':''}</button>`
+ const r=linksView[p],state=r?.reset?'Reconnect required':r?.h?'@'+esc(r.h)+' · '+stamp(r.at):p===0?'Personal or professional':!result?'Offline':!r?.ready?'Setup required':result.guest?'Sign in first':'Ready to connect'
+ return `<button class=spread onclick="${p===0&&!r?.h&&!r?.reset?'instagramKind()':'linkDetails('+p+')'}">${icon(p)}<span class=grow>${n}<small>${state}</small></span>${attached(p,r)?'<span class="chip good">Linked</span>':''}</button>`
  }).join('')}
  ${linksView.some((r,p)=>attached(p,r))?'<button class=primary onclick="syncProfiles(true)">Refresh connected profiles</button>':''}
  <button onclick="screenHelp()">iPhone screenshot shortcut</button><button onclick="countHistory()">Compare &amp; share</button>`)
@@ -224,7 +224,7 @@ async function syncProfiles(force=false,only=-1){
 }
 function startConnections(){
  const status=new URLSearchParams(location.search).get('connections')
- if(status){
+ if(status==='personal'){personalInstagram()}else if(status){
   history.replaceState(null,'','/')
   socialHub(({linked:'Connected. Choose the profile and tap Use this profile to start tracking.',expired:'Connection expired. Please retry.',failed:'Could not read counts. Check permissions and account type.',different:'Disconnect the previous account before changing profiles.',cancelled:'Connection cancelled.'})[status]||'')
  }else if(location.hash.startsWith('#scan='))receiveScan()
@@ -234,7 +234,7 @@ function startConnections(){
  setInterval(()=>syncProfiles(),60000)
 }
 
-function screenHelp(){
+function screenHelp(personal=false){
  modal('iPhone shortcut',`<p>Read the numbers from a cropped profile screenshot. Set this up once in Shortcuts.</p>
  <ol style="padding-left:20px;line-height:1.55"><li>Make a new shortcut called Feed counts. Enable Show in Share Sheet for images.</li>
  <li>Add <b>Extract Text from Image</b> with Shortcut Input, then <b>URL Encode</b> the extracted text.</li>
@@ -242,7 +242,7 @@ function screenHelp(){
  <input readonly aria-label="Shortcut prefix" onclick="this.select()" value="${location.origin}/#scan=">
  <button onclick="copyScanPrefix()">Copy prefix</button>
  <p>Add <b>Open URLs</b> with that Text. Share a screenshot cropped to just the totals and labels to Feed counts. Review before saving.</p>
- <small>Use Safari with your usual workspace. The text is read locally from the URL fragment, which may appear in browser history. Avoid including private details.</small><button onclick="socialHub()">Back</button>`)
+ <small>Use Safari with your usual workspace. The text is read locally from the URL fragment, which may appear in browser history. Avoid including private details.</small><button onclick="${personal?'personalInstagram()':'socialHub()'}">Back</button>`)
 }
 async function copyScanPrefix(){
  try{await navigator.clipboard.writeText(location.origin+'/#scan=');notify('Prefix copied')}catch{fail('Select and copy the prefix above.')}
@@ -277,4 +277,20 @@ function scanReview(p){
  $('followersNow').value=Number.isFinite(lastScan.fans)?lastScan.fans:''
  $('followingNow').value=Number.isFinite(lastScan.out)?lastScan.out:''
  body.querySelector('button.primary').onclick=()=>recordCounts(p,true)
+}
+
+function personalInstagram(){
+ const r=latest(0)
+ modal('Personal Instagram',`<div class="mini spread"><span class=line>${icon(0)} <b>${owner(0)?'@'+esc(owner(0)):'Instagram'}</b></span><span class="chip good">Personal</span></div>
+ <p>Instagram does not offer automatic count updates for personal profiles. You can keep this account and track changes without typing the numbers.</p>
+ ${r?`<div class=mini><small>Last saved · ${stamp(r.at)}</small><b>${fmt(r.fans)} followers · ${fmt(r.out)} following</b></div>`:''}
+ <button class=primary onclick="screenHelp(true)">Set up the iPhone shortcut</button>
+ <ol style="padding-left:20px;line-height:1.55"><li>Before cleanup, screenshot your profile. Crop to the counts and labels.</li><li>Share to <b>Feed counts</b>. Verify the handle and both totals, then save.</li><li>Repeat after cleanup to compare the two readings.</li></ol>
+ ${r?'<button onclick="countHistory(0)">Compare &amp; share</button>':''}
+ <button onclick="importer()">Import a list for cleanup</button>
+ <button onclick="countEditor(0)">Enter counts manually</button>
+ <button onclick="socialHub()">All connections</button>`)
+}
+function instagramKind(){
+ modal('Instagram account type',`<button class=primary onclick="personalInstagram()">Personal account</button><small>Use a screenshot to track counts on iPhone.</small><button onclick="linkDetails(0)">Creator or Business account</button><small>Check availability for automatic updates.</small><button onclick="socialHub()">All connections</button>`)
 }
