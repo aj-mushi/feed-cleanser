@@ -40,7 +40,7 @@ function evidence(a){
  if(cached&&cached.original===a.t)return cached
  const tags=new Set(split(a.t).map(keyOf))
  const inferred=new Set(split(directory.get(a.id)||'').map(keyOf))
- for(const label of [a.h,a.name,...split(a.t)]){
+ for(const label of [a.h,a.name,a.category||"",...split(a.t)]){
   const id=compact(label)
   for(const t of knownTopics.get(id)||[])inferred.add(t)
   const words=normalizeTopic(label).split(' ')
@@ -90,7 +90,16 @@ for(const a of extra.filter(x=>!['simsc','n.tanzania','marquesbrownlee'].include
  const c=account(...a)
  if(!directory.has(c.id)){directory.set(c.id,c.t);seed.push(c)}
 }
+for(const [h,name,t] of [
+ ['chatgpt','ChatGPT','AI, Technology'],['claudeai','Claude','AI'],['googlegemini','Google Gemini','AI'],['googledeepmind','Google DeepMind','AI, Science'],['microsoftcopilot','Microsoft Copilot','AI'],['anthropicai','Anthropic','AI'],['datacamp','DataCamp','Data analytics, Education'],['tableau','Tableau','Data analytics'],['microsoft','Microsoft','Technology'],['google','Google','Technology'],['github','GitHub','Technology, Programming'],['freecodecamp','freeCodeCamp','Programming, Education'],['premierleague','Premier League','Football'],['skysportsfootball','Sky Sports Football','Football'],['championsleague','Champions League','Football'],['fabriziorom','Fabrizio Romano','Football'],['easportsfc','EA Sports FC','Football, Gaming'],['playstation','PlayStation','Gaming'],['goodreads','Goodreads','Books']
+ ]){
+ const a=account(0,h,name,t)
+ if(!directory.has(a.id))directory.set(a.id,t)
+}
 const byId=new Map(seed.map(x=>[x.id,x]))
+for(const [id,t] of directory)if(id.startsWith('0-')&&!byId.has(id)){
+ const h=id.slice(2);byId.set(id,account(0,h,({chatgpt:'ChatGPT',claudeai:'Claude',googlegemini:'Google Gemini',googledeepmind:'Google DeepMind'})[h]||h,t))
+}
 const parents=new Map()
 for(const [topic,terms] of Object.entries(relationships))for(const term of terms){
  const k=compact(term)
@@ -116,11 +125,11 @@ function makeIndex(d){
   const manual=!!d.locks[a.id],auto=y.length>0,protectedNow=manual||auto
   const active=h!=='Unfollowed',blocked=protectedNow||h==='Kept'||!active
   const queued=!blocked&&queue.has(a.id),mutual=a.p===0&&fans.has(a.h.toLowerCase())
-  const inferred=evidence(a),tags=split(a.t||directory.get(a.id)||'')
+  const inferred=evidence(a),tags=split(a.t||directory.get(a.id)||a.category||'')
   const status=(!active?'Removed':manual?'Protected':auto?'Matched':h==='Kept'?'Kept':queued?'Queued':h==='Later'?'Later':n.length?'Off topic':tags.length?'Review':'Unknown')
   const reason=manual?'You protected this account.':auto?'Matches '+y.join(', ')+(n.length?' · overrides '+n.join(', '):''):n.length?'Less of · '+n.join(', '):tags.length?'No preference matches these topics.':'No reliable topic yet. Check the profile before deciding.'
   const strength=manual?'Manual':y.some(t=>inferred.tags.has(keyOf(t)))||n.length?'Direct topic':auto?'Related topic or handle':tags.length?'Tagged':'Insufficient evidence'
-  const x={a,y,n,active,blocked,queued,mutual,status,reason,strength,tags,protectedNow,fresh:prior.has(a.id),search:[a.name,a.h,...tags,...y,...n].join(' ').toLowerCase()}
+  const x={a,y,n,active,blocked,queued,mutual,status,reason,strength,tags,protectedNow,fresh:prior.has(a.id),search:[a.name,a.h,a.category||"",...tags,...y,...n].join(' ').toLowerCase()}
   map.set(a.id,x)
   if(!active)continue
   current.push(x)

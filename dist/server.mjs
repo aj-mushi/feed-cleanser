@@ -15,7 +15,7 @@ export async function api(request,env){
  if(request.method==='GET'){
   const f=await env.BUCKET.get(key)
   if(!f)return json({},404)
-  return new Response(f.body,{headers:{...headers,'Content-Type':'application/octet-stream'}})
+  return new Response(f.body,{headers:{...headers,'X-Revision':f.etag,'Content-Type':'application/octet-stream'}})
  }
  if(request.headers.get('Origin')!==new URL(request.url).origin||request.headers.get('X-Feed-Action')!=='workspace')return json({},403)
  const version=request.headers.get('X-Revision')
@@ -26,11 +26,19 @@ export async function api(request,env){
   await env.BUCKET.delete(key)
   return json({deleted:true})
  }
- if(request.method!=='PUT')return json({},405)
+ if(!['PUT','PATCH'].includes(request.method))return json({},405)
  const n=Number(request.headers.get('Content-Length'))
  if(!(n>44&&n<=16000000)||request.headers.get('Content-Type')!=='application/octet-stream')return json({},413)
- const saved=await env.BUCKET.put(key,request.body,{onlyIf:version==='new'?{etagDoesNotMatch:'*'}:{etagMatches:version}})
- return saved?json({ok:true}):json({},409)
+ let body=request.body
+ if(request.method==='PATCH'){
+  const old=await env.BUCKET.get(key)
+  if(!old||old.etag!==version||version==='new')return json({},409)
+  if(old.size+n>16000000)return json({},413)
+  const previous=await new Response(old.body).arrayBuffer()
+  body=await new Blob([previous,await request.arrayBuffer()]).arrayBuffer()
+ }
+ const saved=await env.BUCKET.put(key,body,{onlyIf:version==='new'?{etagDoesNotMatch:'*'}:{etagMatches:version}})
+ return saved?json({ok:true,etag:saved.etag}):json({},409)
 }
 export default {async fetch(request,env){
  const path=new URL(request.url).pathname

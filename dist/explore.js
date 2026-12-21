@@ -66,7 +66,7 @@ function weekly(){
 }
 function insights(){
  const last=data.lastDiff,months=Object.entries(data.audits).sort().reverse()
- main.innerHTML=intro('Insights','<button class=primary onclick="shareCard()">Share card</button>')+`<div class=columns><div class=stack>${snapshotCard()}${weekly()}
+ main.innerHTML=intro('Insights','<button class=primary onclick="shareCard()">Share card</button>')+`<div class=columns><div class=stack>${healthPanel()}${countsPanel()}${data.instagram?snapshotCard():''}${weekly()}
  <div class=card><div class=spread><h2>Monthly snapshots</h2><button class=subtle onclick="refreshMonth()">Update</button></div>${months.map(([m,s])=>`<div class="spread stat"><strong>${esc(m)}</strong><small>${fmt(s.total)} following · ${percent(s.score)} aligned</small></div>`).join('')}<small class=hint>Saved on your first visit each month. Update to capture this month’s latest totals.</small></div>
  <div class=card><div class=spread><h2>Activity</h2>${undoState?'<button onclick="undo()">Undo last change</button>':''}</div>
  ${data.events.slice(0,12).map(e=>`<div class="spread stat"><span>${esc(e.label)} ${e.ids.length||''}</span><small>${formatDate(e.ts)}</small></div>`).join('')||'<p class=hint>No recent activity.</p>'}
@@ -89,18 +89,3 @@ function historyDialog(limit=50){
  modal('Decisions',`<p>Clearing a decision affects this app only.</p>${items.slice(0,limit).map(a=>`<div class=spread><span class=clip>@${a.h}<small>${esc(a.decision)} · ${platforms[a.p]}</small></span><button onclick="undoDecision('${a.id}')">Clear</button></div>`).join('')||'No decisions yet.'}${items.length>limit?`<button onclick="historyDialog(${limit+50})">Load more</button>`:''}`)
 }
 function refreshMonth(){data.audits[dayKey().slice(0,7)]=snapshotData();save();notify('Monthly snapshot updated')}
-function shareCard(){
- const c=igNumbers()
- modal('Share progress',`<canvas id=poster width=1000 height=710 style="width:100%;border-radius:17px"></canvas><small>Only these totals and the date are included. No handles or profile names.</small><button id=shareImage class=primary disabled>Share or save image</button>`)
- const g=poster.getContext('2d'),bg=g.createLinearGradient(0,0,1000,710)
- bg.addColorStop(0,'#102336');bg.addColorStop(1,'#076854');g.fillStyle=bg;g.fillRect(0,0,1000,710)
- const put=(s,x,y,n=35,col='white')=>{g.font='bold '+n+'px Arial';g.fillStyle=col;g.fillText(s,x,y,900-x+60)}
- put('FEED CLEANSER    /    '+dayKey(),60,80,28,'#93f1cb')
- put(data.demo?'Demo cleanup':'My Instagram cleanup',60,182,65)
- ;['','Before','Current'].forEach((s,i)=>put(s,60+i*315,273,29,'#93f1cb'))
- ;[['Followers',fmt(c.followers),fmt(c.now)],['Following',fmt(c.before),fmt(c.after)]].forEach((r,j)=>r.forEach((s,i)=>put(s,60+i*315,350+j*80,39)))
- put(c.source+' following · '+igChange().minus+' logged unfollows',60,525,32,'#aaf8d7')
- put('Your feed. Your rules. Your focus.',60,638,39)
- const btn=shareImage
- poster.toBlob(blob=>{if(!blob)return;btn.disabled=false;btn.onclick=async()=>{const file=new File([blob],'Feed-Cleanser.png',{type:'image/png'});try{if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]});else download(blob,file.name)}catch(e){if(e.name!=='AbortError')download(blob,file.name)}}})
-}

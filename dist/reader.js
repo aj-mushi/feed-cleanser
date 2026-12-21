@@ -18,7 +18,9 @@ function detailsFor(h,item){
  if(!h||!item)return
  const photo=item.profile_picture_url||item.profile_pic_url||item.profile_image_url||item.avatar_url||item.threads_profile_picture_url||item.photo_url
  const display=item.full_name||item.display_name||item.name
- if(photo||display)profileInfo.set(h.toLowerCase(),{photo:typeof photo==='string'?photo:'',display:typeof display==='string'?display.trim().slice(0,90):''})
+ const cat=item.category_name||item.business_category_name||item.category
+ const category=typeof cat==='string'?cat.trim().slice(0,70):''
+ if(photo||display||category)profileInfo.set(h.toLowerCase(),{category,photo:typeof photo==='string'?photo:'',display:typeof display==='string'?display.trim().slice(0,90):''})
 }
 let hasRequests=false,hasActivity=false;const dates=Object.create(null), interactions=Object.create(null), requests=new Set()
 function instagramList(name,text){

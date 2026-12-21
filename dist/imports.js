@@ -143,12 +143,12 @@ async function previewImport(){
 function commitImport(){
  const {p,r,added,gone,confirmed}=preview,full=!!document.getElementById('mergeMode')?.selectedIndex
  remember('Import')
- if(data.demo){const {yes,no,theme,label,targets,rules,showRemote}=data;data={...fresh(label==='Demo'?'My profile':label),yes,no,theme,targets,rules,showRemote};profiles.find(x=>x.id===active).label=data.label}
+ if(data.demo){const {yes,no,theme,label,targets,rules,showRemote,setupDone}=data;data={...fresh(label==='Demo'?'My profile':label),yes,no,theme,targets,rules,showRemote,setupDone};profiles.find(x=>x.id===active).label=data.label}
  const pool=new Map(data.mine.map(a=>[a.id,a])),first=!igAccounts().length
  if(full)for(const a of gone){pool.delete(a.id);if(data.photos)delete data.photos[a.id];if(data.links)delete data.links[a.id]}
- for(const {h,t,photo,display} of r.records){
+ for(const {h,t,photo,display,category} of r.records){
   const a=account(p,h,h,t),prior=pool.get(a.id),known=byId.get(a.id)
-  a.confirmedTopics=t?false:prior?.confirmedTopics;a.photo=imageSource(photo)||prior?.photo||"";a.name=display||prior?.name||known?.name||h;a.t=t||prior?.t||known?.t||''
+  a.confirmedTopics=prior?.confirmedTopics||false;a.category=category||prior?.category||'';a.photo=imageSource(photo)||prior?.photo||"";a.name=display||prior?.name||known?.name||h;a.t=prior?.confirmedTopics?prior.t:(t||prior?.t||known?.t||'')
   a.since=r.dates[h.toLowerCase()]||prior?.since
   if(full&&data.history[a.id]?.decision==='Unfollowed')delete data.history[a.id]
   pool.set(a.id,a)
@@ -160,7 +160,7 @@ function commitImport(){
   if(r.hasRequests)data.requests=r.requests
   if(r.hasActivity)data.interactions=r.interactions
   const c=data.instagram||{}
-  if(first&&r.records.length)c.start=r.records.length
+  if(first&&r.records.length)c.start??=r.records.length
   if(r.fans){c.fans??=r.fans.length;c.now=r.fans.length}
   if(full&&r.records.length){c.end=r.records.length;c.offset=igChange().net;c.source='Export'}
   if(!full&&r.records.length&&!first&&added.length){c.end=igAccounts().filter(a=>data.history[a.id]?.decision!=='Unfollowed').length;c.offset=igChange().net;c.source="Estimated"}

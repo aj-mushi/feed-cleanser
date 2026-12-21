@@ -6,7 +6,7 @@ function netStats(p){
 }
 function networks(){
  return `<div class="card networks"><div class=spread><h2>All platforms</h2><button class=subtle onclick="accountCenter()">Account center</button></div>
- <div class=nethead><span>Active accounts</span><span>Following</span><span>Protected</span><span>Review</span></div>
+ <div class=nethead><span>Active accounts</span><span>Listed</span><span>Protected</span><span>Review</span></div>
  ${platforms.map((name,p)=>`<button class=net onclick="manageNet(${p})"><span class=logo>${icon(p)}</span><span class=grow>${name}<small class=clip>${owner(p)?'@'+esc(owner(p)):netStats(p)[0]?'Imported list':'Add account'}</small></span>${netStats(p).slice(0,3).map(v=>'<b>'+fmt(v)+'</b>').join('')}</button>`).join('')}
  <div class="spread hint"><button onclick="duplicates()">Creator matches</button><button onclick="photoDialog()">Photos</button></div></div>`
 }
@@ -15,13 +15,13 @@ function accountCenter(){
  ${platforms.map((n,p)=>`<button class=spread onclick="manageNet(${p})">${icon(p)} <span class=grow>${n}</span><small class=clip>${owner(p)?'@'+esc(owner(p)):netStats(p)[0]+' following'}</small> ›</button>`).join('')}
  <button onclick="profileDialog()">Manage workspaces</button><button onclick="topicIdeas()">Suggested topics</button>
  <button onclick="photoDialog()">Profile photos</button>
- <button class=primary onclick="cloudDialog()">Sign-in &amp; encrypted sync</button>
+ <button class=primary onclick="cloudDialog()">${liveSync?"Manage automatic sync":"Sign-in &amp; encrypted sync"}</button>
  <small>Continue as a guest or sign in to transfer a workspace.</small>`)
 }
 function manageNet(p){
  const [total,held,left,q]=netStats(p)
  modal(platforms[p],`<div class="line wrap">${icon(p)} <strong>${total} following</strong><span class="pill good">${held} protected</span><span class=pill>${q} queued</span></div>
- <label>Your handle<input id=myHandle placeholder="@username" maxlength=31 value="${esc(owner(p))}" autocapitalize=none autocorrect=off></label>
+ <button onclick="countEditor(${p})">Check profile counts</button><label>Your handle<input id=myHandle placeholder="@username" maxlength=31 value="${esc(owner(p))}" autocapitalize=none autocorrect=off></label>
  <small>Local label only. Switch accounts before importing another list.</small>
  <button onclick="nameNet(${p})">Save handle</button>
  <div class=pair><button class=primary onclick="importer(${p})">Import list</button><button onclick="reviewNet(${p})">Review (${left})</button></div>
@@ -42,7 +42,8 @@ function readHandle(p){
 function nameNet(p){
  const h=readHandle(p)
  if(!h)return fail('Use a unique valid handle.')
- if(data.demo)return fail('Import your first list or create a workspace before naming accounts.')
+ if(data.demo)return fail('Choose Check profile counts to start without an import.') 
+ if(owner(p)&&owner(p).toLowerCase()!==h.toLowerCase()&&countLog(p).length)return fail('Use Add another account to keep the recorded counts separate.')
  remember('Handle');(data.owners??={})[p]=h;save()
 }
 function addNet(p){
@@ -61,6 +62,7 @@ function rotate(p,i){
   Object.assign(data[k],next[k]||{})
  }
  if(p===0)for(const k of ['instagram','followers','interactions','requests']){previous[k]=data[k];data[k]=next[k]}
+ previous.readings=countLog(p);(data.readings??={})[p]=next.readings||[]
  slots.push(previous);data.owners[p]=next.handle;(data.rules??={})[p]=next.rule
  data.mine=data.mine.filter(a=>a.p!==p).concat(next.mine)
  data.queue=data.queue.filter(id=>!id.startsWith(p+'-')).concat(next.queue)

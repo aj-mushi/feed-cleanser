@@ -24,7 +24,7 @@ async function boot(){
    active=crypto.randomUUID();data=old?prepare(old,true):fresh('Demo',true)
    profiles=[{id:active,label:data.label}];await persist()
   }
-  rebuild();persist();paint()
+  rebuild();if(!data.points)recordPoint('Starting point');persist();paint()
   if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>notify('Online mode · offline storage unavailable'))
  }catch(e){main.textContent='Could not open local profiles. Try reopening the app in the same browser. '+e.message}
 }
@@ -56,14 +56,15 @@ function rebuild(){
  if(!data.audits[month])data.audits[month]=snapshotData()
 }
 function snapshotData(){return {score:idx.score,total:idx.total,kept:idx.counts.yes,less:idx.counts.no,other:idx.counts.neutral+idx.counts.unknown,locked:idx.counts.manual,yes:data.yes,no:data.no,coverage:idx.coverage,date:dayKey()}}
-function save(){rebuild();persist();dlg.close();paint()}
-function remember(label){undoState={label,d:structuredClone(data)}}
+function save(){rebuild();recordPoint(changeLabel||'Update');changeLabel='';persist();changed();dlg.close();paint()}
+let changeLabel=""
+function remember(label){changeLabel=label;undoState={label,d:structuredClone(data)}}
 function undo(){
  if(!undoState)return
  const prior=undoState.d
- if(undoState.label!=='Import')prior.label=data.label
+ if(!['Import','Setup','Profile counts'].includes(undoState.label))prior.label=data.label
  prior.theme=data.theme
- data=prior;profiles.find(x=>x.id===active).label=data.label;undoState=null;chosen.clear();save();notify('Restored the previous local state')
+ changeLabel='Undo';data=prior;profiles.find(x=>x.id===active).label=data.label;undoState=null;chosen.clear();save();notify('Restored the previous local state')
 }
 function logEvent(label,ids=[]){
  data.events.unshift({label,ids,ts:Date.now()})
@@ -87,7 +88,7 @@ function newProfile(p){
  if(!label)return fail('Enter a name.')
  data=p||fresh(label);data.label=label;active=crypto.randomUUID();profiles.push({label,id:active});resetView()
 }
-function resetView(){discovery={filter:"Top matches",p:-1,q:""};undoState=null;chosen.clear();page=0;selecting=swiping=false;save()}
+function resetView(){endSync();changeLabel="";discovery={filter:"Top matches",p:-1,q:""};undoState=null;chosen.clear();page=0;selecting=swiping=false;save()}
 function erase(){
  modal('Delete this profile?',`<p>Remove ${esc(data.label)} and its local lists, history and snapshots. Other profiles are unaffected. This cannot be undone.</p><button class=danger onclick="eraseNow()">Delete local profile</button>`)
 }
@@ -115,24 +116,34 @@ async function backup(restore,cloud=null){
   const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},raw,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
   if(id!==active||!dlg.open||!field.isConnected)return
   if(!restore){
-   const out=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify({version:5,data})))
+   const out=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify({version:6,data})))
    const blob=new Blob([salt,iv,out],{type:'application/octet-stream'})
    if(cloud)return blob
    if(blob.size>64000000)return fail('Reduce stored photos before backing up.')
    download(blob,'Feed-Cleanser-'+dayKey()+'.feed');dlg.close()
   }else{
    const json=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv},key,bytes.slice(28))))
-   if(![4,5].includes(json.version)||![...json.data.mine,...Object.values(json.data.history)].every(a=>validAccount(a)&&a.id===a.p+'-'+a.h.toLowerCase()))throw Error()
-   const p=prepare(json.data)
+   if(![4,5,6].includes(json.version))throw Error()
+   const p=validateWorkspace(json.data)
+   if(!field.isConnected||!dlg.open)return
+   makeIndex(p);newProfile(p);notify('Backup restored in a separate profile')
+  }
+ }catch{fail('Could not process the backup. Check the file and passphrase.')}
+}
+
+function validateWorkspace(input){
+   if(![...input.mine,...Object.values(input.history)].every(a=>validAccount(a)&&a.id===a.p+'-'+a.h.toLowerCase()))throw Error()
+   const p=prepare(input)
    const numeric=v=>v==null||Number.isFinite(v)
    if(![p.instagram?.start,p.instagram?.end,p.instagram?.fans,p.instagram?.now,p.focus?.done,p.focus?.deadline,...Object.values(p.audits).flatMap(a=>[a.score,a.total])].every(numeric)
       ||!p.events.every(e=>Array.isArray(e.ids))||![p.requests,p.followers,p.lastDiff?.added,p.lastDiff?.confirmed,p.lastDiff?.removed,p.focus?.ids].every(v=>v==null||Array.isArray(v))
       ||!p.mine.every(a=>typeof a.h==='string'&&typeof a.name==='string')||typeof p.label!=='string')throw Error()
    for(const s of Object.values(p.spaces||{}).flat()){
+    for(const r of s.readings||[])if(![r.fans,r.out,r.at].every(numeric))throw Error()
     if(![...s.mine,...Object.values(s.history)].every(a=>validAccount(a)&&typeof a.name==='string'&&a.id===a.p+'-'+a.h.toLowerCase())||!Array.isArray(s.queue)||typeof s.handle!=='string'||![s.instagram?.start,s.instagram?.end,s.instagram?.fans,s.instagram?.now].every(numeric))throw Error()
    }
-   if(!field.isConnected||!dlg.open)return
-   makeIndex(p);newProfile(p);notify('Backup restored in a separate profile')
-  }
- }catch{fail('Could not process the backup. Check the file and passphrase.')}
+
+ for(const r of Object.values(p.readings||{}).flat())if(![r.fans,r.out,r.at].every(numeric))throw Error()
+ if(p.points&&!p.points.every(x=>[x.at,x.health,x.n,x.review,x.protected,x.off].every(numeric)))throw Error()
+ makeIndex(p);return p
 }

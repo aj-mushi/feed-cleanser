@@ -1,5 +1,6 @@
 let vaultRev=''
 async function cloudDialog(){
+ if(liveSync)return modal('Automatic sync',`<b id=syncNote>${esc(liveSync.status)}</b><p>This workspace saves changes while this tab stays open. Return to Home to receive updates. Reopening the app requires unlocking sync again.</p><button onclick="endSync();dlg.close();notify('Automatic sync off')">Stop automatic sync</button>`)
  modal('Encrypted sync','<p id=sessionState>Checking sign-in…</p>')
  const marker=$('sessionState')
  try{
@@ -13,9 +14,9 @@ async function cloudDialog(){
   modal('Encrypted sync',`<small>Signed in · ${esc(s.email)}</small><div class=mini><b>${esc(data.label)}</b><small>Active device workspace</small></div>
   <p>${s.date?'Cloud copy from '+esc(new Date(s.date).toLocaleString()):'No cloud copy yet.'} Save one workspace at a time. Download creates a separate local copy.</p>
   <label>Sync passphrase<input type=password autocomplete=off id=phrase placeholder="At least 12 characters"></label>
-  <small>Keep this passphrase safe. It cannot be recovered. Changes sync only when you save.</small>
-  ${data.demo?'<small>Import your own list to enable saving.</small>':`<button class=primary onclick="cloudRun('PUT',this)">${s.date?'Replace cloud copy…':'Save encrypted copy'}</button>`}
-  ${s.date?`<button onclick="cloudRun('GET',this)">Download to this device</button><button class=danger onclick="cloudRun('DELETE',this)">Delete cloud data…</button>`:''}
+  <small>Keep this passphrase safe. It cannot be recovered. </small><label class=line><input id=automatic type=checkbox>Sync changes while this tab is open</label><small>Enable on each device. Open Home to receive changes. A conflict pauses sync for review.</small>
+  ${data.demo?'<small>Import your own list to enable saving.</small>':`<button class=primary onclick="transfer('PUT',this)">${s.date?'Replace cloud copy…':'Save encrypted copy'}</button>`}
+  ${s.date?`<button onclick="transfer('GET',this)">Download to this device</button><button class=danger onclick="cloudRun('DELETE',this)">Delete cloud data…</button>`:''}
   <a href="/signout-with-chatgpt?return_to=%2F" target="_top">Sign out</a><small>Signing out leaves local workspaces on this device. Delete them separately in Settings.</small>`)
  }catch{if(marker.isConnected)modal('Device storage',`<p>Cloud sync is unavailable here. Use an encrypted file to move your workspace.</p><button onclick="backupDialog()">Backup &amp; restore</button>`)}
 }

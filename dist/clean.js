@@ -13,13 +13,14 @@ function clean(){
  const f=data.filter
  const topics=[...new Set([...data.yes,...data.no,...Object.values(data.rules||{}).flatMap(r=>r?[...r.yes,...r.no]:[]),...idx.current.flatMap(x=>x.tags)])].sort()
  main.innerHTML=intro('Clean',`<div class=line>${undoState?'<button onclick="undo()">Undo</button>':''}<button class=primary onclick="queueDialog()">Queue (${data.queue.length})</button></div>`)+
- `<div class=tabs>${['Quick','Swipe','Focus'].map((m,i)=>`<button class="${(swiping?data.focus?2:1:0)===i?'active':''}" onclick="cleanMode(${i})">${m}</button>`).join('')}</div>
+ `<div class=tabs>${['Quick','Swipe','Focus','Batches'].map((m,i)=>`<button class="${(swiping?data.focus?2:1:0)===i?'active':''}" onclick="cleanMode(${i})">${m}</button>`).join('')}</div>
  ${swiping&&data.focus?'':`<div class="line tools"><input class=grow type=search placeholder="Search accounts" aria-label="Search accounts" value="${esc(f.q)}" oninput="setFilter('q',this.value)"><select aria-label="Platform" onchange="setFilter('p',this.selectedIndex-1)">${opts(['All platforms',...platforms],platforms[f.p]||'All platforms')}</select></div>
  <div class="line tools"><select aria-label="Status" onchange="setFilter('type',this.value)">${opts(modes,f.type)}</select><select aria-label="Topic" onchange="setFilter('topic',this.selectedIndex?this.value:'')">${opts(['All topics',...topics],f.topic)}</select><button onclick="resetFilters();persist();clean()">Reset</button></div>`}
  <div id=surface></div>`
  filterList()
 }
 function cleanMode(i){
+ if(i===3)return batches(data.filter?.p??-1)
  if(i===2){focusOptions();return}
  if(i===1&&data.focus){focusOptions();return}
  swiping=i===1;selecting=false;chosen.clear();clean()
@@ -103,6 +104,8 @@ function inspect(id){
  const x=idx.map.get(id);if(!x)return
  const {a}=x
  modal(a.name,`<div class="line wrap">${avatar(a)}<b>@${a.h}</b>${badge(x)}</div><p>${esc(x.reason)}</p><small>Evidence · ${esc(x.strength)}${a.since?' · Following since '+formatDate(a.since)+' ('+Math.max(0,Math.floor((Date.now()-a.since)/86400000))+' days)':''}${a.p===0&&data.followers?x.mutual?' · Mutual':' · Not in follower list':''}${interactionCount(a)?' · '+interactionCount(a)+' exported interactions':''}</small>
+ ${a.category?'<small>Imported category · '+esc(a.category)+'</small>':''}
+ ${byId.has(a.id)?'<small>Directory match by handle. Verify the profile before acting.</small>':''}
  ${profileLink(a)}
  <button onclick="photoDialog('${id}')">Manage photo</button>
  <div class=tagset>${chips(x.tags)}</div><button onclick="tagDialog(['${id}'])">Edit topics or analyze text</button>

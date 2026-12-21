@@ -50,3 +50,26 @@ dialog:has(.editor){max-height:95dvh}
 #body .spread .grow{text-align:left}
 @media(max-width:480px){.nethead{font-size:11px}.net{font-size:13px}.net small{font-size:11px}.networks{padding:13px}.networks .subtle{padding:4px}.networks .hint button{font-size:13px}}
 @media(max-width:360px){.net{grid-template-columns:26px minmax(0,1fr) repeat(3,20%)}.nethead{font-size:10px;grid-template-columns:1fr repeat(3,20%)}.net .logo{width:23px;height:23px}.net .logo svg{width:16px;height:16px}}
+.compare,.tri{display:grid;grid-template-columns:minmax(0,1.3fr) 1fr 1fr;align-items:center;gap:6px;text-align:right;font-size:14px;padding:10px 0}
+.compare>:first-child{text-align:left}
+.compare b{overflow-wrap:anywhere}
+.counts .compare{width:100%;border:0;border-bottom:1px solid var(--border);border-radius:0;min-height:53px}
+.counts .muted{font-size:12px;color:var(--sub);min-height:30px}
+.counts button.compare:hover{background:var(--wash)}
+.counts .compare .line{display:flex;justify-content:start;gap:6px}
+.pulse .metric{margin:12px 0 6px;color:var(--sub)}
+.metric strong{font-size:44px;color:var(--green);letter-spacing:-2px}
+.tri{text-align:left;margin:12px 0;grid-template-columns:repeat(3,1fr);gap:8px}
+.tri>div{background:var(--wash);border-radius:14px;padding:12px 8px}
+.tri b{font-size:21px}.tri small{font-size:12px}
+.steps{display:flex;gap:5px}.steps i{height:5px;flex:1;border-radius:9px;background:var(--border)}.steps .on{background:var(--green)}
+.interests{gap:6px}.interests button{padding:7px 11px;border-radius:24px;min-height:40px;white-space:normal;overflow-wrap:anywhere}
+.batchlist{overflow:auto;max-height:40dvh}
+.batchlist label{padding:10px 2px;border-bottom:1px solid var(--border)}
+.batchlist label:has(:checked){background:var(--mint)}
+.welcome button+button{background:#ffffff15;color:white;border:1px solid #ffffff55}
+.welcome .wrap{gap:8px}
+.welcome button{margin-top:10px}
+#profileButton a{width:100%}
+@media(max-width:720px){.counts,.pulse{padding:15px}.counts .compare{font-size:13px}.counts .muted{font-size:12px}.welcome h2{font-size:23px}.welcome button{padding:10px 12px}.pulse .pair button{padding:8px}.tabs button{padding:8px 4px;font-size:13px}.tri small{font-size:11px}}
+
