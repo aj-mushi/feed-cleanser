@@ -18,9 +18,11 @@ function glyph(i){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentCo
 const match=(a,terms)=>terms.filter(x=>split(a.t).some(y=>y.toLowerCase()===x.toLowerCase()))
 function verdict(a){if(data.locks[a.id])return "Protected";let y=match(a,data.yes),n=match(a,data.no);return y.length&&!n.length?'Keep':n.length&&!y.length?'Unfollow':'Review'}
 function persist(){try{localStorage.setItem('fc1',JSON.stringify(data))}catch{alert('Browser storage unavailable or full. Changes are temporary.')}}
-function save(){persist();dlg.close();render()}
+function save(){cleanQueue();persist();dlg.close();render()}
 function go(t){tab=t;filter=-1;render()}
 function render(){
+ if(!data.demo&&!data.instagram&&igAccounts().length){data.instagram={start:igAccounts().length};persist()}
+ cleanQueue();selecting=false;picks.clear();multi.innerHTML=dock.innerHTML="" ;
 nav.innerHTML=['Review','Discover','Activity','Audit'].map((x,i)=>'<button class="'+(i===tab?'on':'')+'" onclick="go('+i+')">'+glyph(i)+x+'</button>').join('')
 mode.textContent=data.demo?'Demo data':'My accounts'
 title.textContent=['Following review','Discover','Activity','Monthly audit'][tab]
@@ -33,13 +35,13 @@ if(tab===3)return
 filters.innerHTML=['All platforms',...platforms].map((x,i)=>'<button class="'+(filter===i-1?'active':'')+'" onclick="filter='+(i-1)+';render()">'+(i?icon(i-1):glyph(0))+(i?x:'All')+'</button>').join('')+'<input type=search class="search end" id=query placeholder="Search accounts" aria-label="Search accounts" oninput="list()">'
 resultFilter.innerHTML=(tab===0?['All suggestions','Keep','Review','Unfollow','Protected']:tab===1?['Matches','All topics']:['All decisions','Kept','Unfollowed','Followed','Skipped']).map(x=>'<option>'+x+'</option>').join('')
 list()}
-function list(){if(tab===3)return;
+function list(){if(tab===3)return;toolbar();
 let f=following(),hist=data.history,q=query.value.trim().toLowerCase()
 visible=(tab===2?Object.values(hist).reverse():tab?seed.filter(a=>!f.some(b=>b.id===a.id)).sort((a,b)=>rank(b)-rank(a)):f).filter(a=>(filter<0||filter===a.p)&&(!q||[a.name,'@'+a.h,a.t].join(' ').toLowerCase().includes(q))&&(tab===2||!hist[a.id]||(!tab&&data.locks[a.id]))&&(tab===1?resultFilter.selectedIndex||verdict(a)==='Keep':!resultFilter.selectedIndex||resultFilter.value===(tab===2?a.decision:verdict(a))))
 count.textContent=visible.length+' account'+(visible.length===1?'':'s')
 rows.innerHTML=visible.length?'<div class="row thead"><span>Account</span><span>Platform</span><span class=topic>Topic</span><span>'+['Suggestion','Relevance','Decision'][tab]+'</span><span>Action</span></div>'+visible.map((a,i)=>{
 let v=tab===2?a.decision:tab?({Keep:'Match',Review:'Review',Unfollow:'Less of'}[verdict(a)]):verdict(a)
-return '<div class=row><div class="flex who"><span class=avatar style="background:'+['#f9dedb','#e5defa','#d3efe9','#dceafb','#ffeacc'][i%5]+'">'+esc(a.name.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase())+'</span><div><b>'+esc(a.name)+'</b><small>@'+esc(a.h)+'</small></div></div><div class="flex platform">'+icon(a.p)+platforms[a.p]+'</div><span class="topic muted" style="overflow-wrap:anywhere">'+esc(split(a.t)[0]||'Unknown')+'</span><span class="tag '+(v==='Protected'?'blue':['Match','Keep','Kept','Followed'].includes(v)?'green':['Less of','Unfollow','Unfollowed'].includes(v)?'red':'')+'">'+v+'</span><button class=action onclick="detail('+i+')">'+['Review','View profile','Details'][tab]+'</button></div>'}).join(''):'<div class=empty><b>No accounts in this view</b><p>'+(tab===1?'Try All topics or search on a platform below.':tab?'Your decisions will appear here.':'Adjust filters or import a following list.')+'</p></div>'
+return '<div class=row><div class="flex who">'+picker(a,i)+'<span class=avatar style="background:'+['#f9dedb','#e5defa','#d3efe9','#dceafb','#ffeacc'][i%5]+'">'+esc(a.name.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase())+'</span><div><b>'+esc(a.name)+'</b><small>@'+esc(a.h)+'</small></div></div><div class="flex platform">'+icon(a.p)+platforms[a.p]+'</div><span class="topic muted" style="overflow-wrap:anywhere">'+esc(split(a.t)[0]||'Unknown')+'</span><span class="tag '+(v==='Protected'?'blue':['Match','Keep','Kept','Followed'].includes(v)?'green':['Less of','Unfollow','Unfollowed'].includes(v)?'red':'')+'">'+v+'</span><button class=action onclick="detail('+i+')">'+['Review','View profile','Details'][tab]+'</button></div>'}).join(''):'<div class=empty><b>No accounts in this view</b><p>'+(tab===1?'Try All topics or search on a platform below.':tab?'Your decisions will appear here.':'Adjust filters or import a following list.')+'</p></div>'
 if(tab===1){let term=query.value.trim()||data.yes[0]||'';if(term)rows.innerHTML+='<div class="empty chips" style="justify-content:center">Search for “'+esc(term)+'” on '+['https://www.instagram.com/explore/search/keyword/?q=','https://www.threads.com/search?q=','https://www.tiktok.com/search/user?q=','https://x.com/search?f=user&q='].map((url,i)=>filter<0||filter===i?'<a target=_blank rel=noreferrer href="'+url+encodeURIComponent(term)+'">'+platforms[i]+'</a>':'').join('')+'</div>'}
 }
 function modal(t,html){dt.textContent=t;body.innerHTML=html;err.textContent='';dlg.showModal()}
@@ -101,7 +103,7 @@ function instagramList(name,text){
  return {names:[...handles.values()],duplicates,skipped}
 }
 // Read only the ZIP directory and relevant following entries, even for media-heavy exports.
-async function instagramZip(file){
+async function instagramZip(file,mode='import'){
  const view=async(start,n)=>{
   ensure(start>=0&&start+n<=file.size)
   return new DataView(await file.slice(start,start+n).arrayBuffer())
@@ -119,11 +121,12 @@ async function instagramZip(file){
   ensure(i+46+len<=size)
   const path=decode.decode(new Uint8Array(dir.buffer,i+46,len)).replaceAll('\\','/')
   const name=path.split('/').pop()
-  if(followingFile.test(name)&&(!path.includes('/')||/\/followers_and_following\//i.test(path))&&!path.startsWith('__MACOSX/')){
+  if((mode==="fans"?fanFile:followingFile).test(name)&&(!path.includes('/')||/\/followers_and_following\//i.test(path))&&!path.startsWith('__MACOSX/')){
    matches.push({name,start:dir.getUint32(i+42,true),bytes:dir.getUint32(i+20,true),raw:dir.getUint32(i+24,true),method:dir.getUint16(i+10,true),flags:dir.getUint16(i+8,true),crc:dir.getUint32(i+16,true)})
   }
   i+=46+len+dir.getUint16(i+30,true)+dir.getUint16(i+32,true)
  }
+ if(mode!=="import"&&!matches.length)return null
  ensure(matches.length,'No following list in this ZIP. Choose the Instagram export containing followers_and_following/following.json or following.html.')
  const selected=matches.some(m=>/\.json$/i.test(m.name))?matches.filter(m=>/\.json$/i.test(m.name)):matches
  ensure(selected.length<=100&&selected.reduce((sum,m)=>sum+m.raw,0)<=fileLimit)
@@ -150,7 +153,7 @@ async function instagramZip(file){
   }
   for(const b of out){crc^=b;for(let k=0;k<8;k++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}
   ensure(used===m.raw&&((~crc)>>>0)===m.crc)
-  const part=instagramList(m.name,decode.decode(out))
+  const part=mode==="fans"?fanList(decode.decode(out)):instagramList(m.name,decode.decode(out))
   skipped+=part.skipped;duplicates+=part.duplicates
   for(const n of part.names){if(names.has(n.toLowerCase()))duplicates++;else names.set(n.toLowerCase(),n)}
  }
@@ -194,7 +197,7 @@ if(!(/^[a-z0-9_][a-z0-9_.]{0,29}$/i.test(h))||p===3&&!/^[a-z0-9_]{1,15}$/i.test(
 let a=account(p,h,h,''),b=m.get(a.id)||seed.find(x=>x.id===a.id)
 a.name=b?.name||h;a.t=tags.join(', ')||b?.t||'';m.set(a.id,a);added++}
 if(bad||!added){err.textContent=bad?bad+' invalid line(s). Correct them before importing.':'Enter at least one handle.';return}
-if(data.demo){data.history={};data.locks={};data.audits={}}
+if(data.demo){delete data.instagram;data.queue=[];data.history={};data.locks={};data.audits={}}
 data.demo=false;data.mine=[...m.values()];filter=-1;tab=0;save()}
 function resetData(){modal('Manage data','<p>Clear imported handles, decisions and preferences from this browser and restore the demo?</p><button class=primary onclick="localStorage.removeItem(\'fc1\');location.reload()">Clear and restore demo</button>')}
 function rank(a){
@@ -233,6 +236,7 @@ function dashboard(){
  const a=stats(),now=new Date(),month=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')
  if(!data.demo&&!data.audits[month]){data.audits[month]=a;persist()}
  summary.innerHTML=tab===1||tab===2?'':'<div class=metric><div class=ring style="--fill:'+(a.score||0)+'%"><b>'+(a.score===null?'—':a.score+'%')+'</b></div><div><strong>Following alignment</strong><p>'+a.kept+' aligned · '+a.less+' off topic · '+a.other+' unclear · '+a.locked+' protected</p></div><button onclick="explain()">Details</button></div>'
+ summary.insertAdjacentHTML("afterbegin",igCard())
  if(tab!==3)return
  count.textContent='Monthly snapshots'
  const items=Object.entries(data.audits).sort().reverse()
@@ -245,5 +249,158 @@ function snapshot(){
  const d=new Date();data.audits[d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')]=stats();save()
 }
 function explain(){modal('Following alignment','<p>Aligned accounts divided by aligned plus off-topic accounts. Mixed, untagged, unmatched and protected accounts stay out of the score.</p><p>This estimates your following mix from tags and recorded changes. It cannot measure which posts actually appeared in your feed.</p><button class=primary onclick="dlg.close();go(3)">See monthly audit</button>')}
+const skin=document.createElement('style')
+skin.textContent=`
+.igcard{margin:16px 0;border-radius:20px;background:radial-gradient(ellipse at 105% 0,#175d68,transparent 56%),#11293e;color:white;padding:17px 20px;font-variant-numeric:tabular-nums}
+.igcard svg{stroke:#73ecc9}.igcard button{background:#ffffff14;border-color:#ffffff35;color:white;font-size:14px;padding:6px 12px;min-height:36px}
+.igcard .numbers{display:grid;grid-template-columns:1.35fr 1fr 1fr .85fr;gap:4px 8px;text-align:right;align-items:center;margin:12px 0;font-size:clamp(14px,3.9vw,18px)}
+.numbers>*:nth-child(4n+1){text-align:left;font-size:14px}.numbers span,.igcard small{color:#c2d7e4;font-size:13px}.numbers em{font-size:14px;color:#8ef0d6;font-style:normal}.igcard .progressline{height:5px;background:#ffffff25;border-radius:10px;margin:12px 0 8px;overflow:hidden}.progressline i{display:block;height:100%;background:#75e7c6}
+#multi{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 16px;background:#eef6f5;font-size:14px}#multi:empty{display:none}#multi button{padding:8px 10px}#multi .primary{margin-left:auto}
+.row .choose{width:22px;height:22px;accent-color:#08765f;flex:none;margin:0;cursor:pointer}.row:has(.choose:checked){background:#edf9f5}
+#dock{position:fixed;z-index:5;bottom:16px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:space-between;gap:8px;background:#102336;color:white;border-radius:16px;padding:10px 14px;width:min(450px,94%);box-shadow:0 5px 25px #132e4030;font-size:14px}#dock:empty{display:none}#dock button{color:#102336;padding:8px 12px;background:#88edd3;border:0}#dock .bare{background:none;color:white;padding:4px}body:has(#dock:not(:empty)) footer{margin-bottom:86px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pair input{min-width:0;padding:9px}.pair label{min-width:0;font-size:14px}.queueNames{max-height:28vh;overflow:auto;padding:8px 0}.queueNames div{padding:5px 0;border-bottom:1px solid #edf0f3}
+@media(max-width:800px){#dock{bottom:calc(72px + env(safe-area-inset-bottom))}.igcard{padding:14px}.igcard .flex{gap:7px;font-size:15px}.igcard .numbers{gap:6px 3px}.igcard button{padding:6px 9px}.who:has(.choose) .avatar{display:none}#multi{padding:10px}#multi button{font-size:14px}}
+`
+document.head.append(skin)
+count.closest('.top').insertAdjacentHTML('afterend','<div id="multi"></div>')
+document.body.insertAdjacentHTML('beforeend','<div id="dock"></div>')
+let selecting=false,picks=new Set()
+const igAccounts=()=>following().filter(a=>a.p===0)
+const eligible=a=>a&&a.p===0&&!data.locks[a.id]&&!data.history[a.id]
+function igChange(){
+ let plus=0,minus=0
+ for(const a of Object.values(data.history))if(a.p===0){
+  if(a.decision==='Unfollowed')minus++
+  if(a.decision==='Followed')plus++
+ }
+ return {plus,minus,net:plus-minus}
+}
+function igCard(){
+ const accounts=igAccounts()
+ if(!accounts.length||tab===1||tab===2||(tab===0&&filter>0))return ''
+ const c=data.instagram||{},d=igChange(),start=c.start??accounts.length
+ const end=Math.max(0,c.end==null?start+d.net:c.end+d.net-c.offset)
+ const estimated=c.end==null||d.net!==c.offset
+ const fmt=x=>x==null?'—':x.toLocaleString()
+ function line(label,x,y){
+  const diff=x==null||y==null?'—':(y>x?'+':'')+fmt(y-x)
+  return '<strong>'+label+'</strong><b>'+fmt(x)+'</b><b>'+fmt(y)+'</b><em>'+diff+'</em>'
+ }
+ const reviewed=accounts.filter(a=>data.history[a.id]||data.locks[a.id]).length
+ return '<section class=igcard><div class=flex>'+icon(0)+'<strong>Instagram · '+(data.demo?'Demo':'Cleanup')+'</strong><button class=end onclick="editCounts()">Edit counts</button></div>'+
+ '<div class=numbers><span></span><span>Before</span><span>After</span><span>Change</span>'+line('Followers',c.fans,c.now)+line('Following',start,end)+'</div>'+
+ '<small>'+(estimated?'Estimated following count based on your log.':'After shows your saved following count.')+((c.fans==null||c.now==null)?' Add missing counts in Edit counts.':'')+'</small>'+
+ '<div class=progressline><i style="width:'+100*reviewed/accounts.length+'%"></i></div><small>'+reviewed+' of '+accounts.length+' reviewed · '+d.minus+' unfollowed · '+d.plus+' followed</small></section>'
+}
+function editCounts(){
+ const c=data.instagram||{},d=igChange()
+ const field=(key,label,value)=>'<label>'+label+'<input id="'+key+'" type=number min=0 max=9999999999 step=1 inputmode=numeric placeholder="—" value="'+(value??'')+'"></label>'
+ modal('Instagram counts','<p>Enter the counts shown on your profile or load a complete export for each stage. Blank follower counts stay unknown.</p>'+
+ ['Before','After'].map((label,i)=>'<h3 style="margin:14px 0 0">'+label+'</h3><div class=pair>'+
+ field('fans'+i,'Followers',i?c.now:c.fans)+field('out'+i,'Following',i?(c.end==null?null:Math.max(0,c.end+d.net-c.offset)):c.start??igAccounts().length)+'</div><label style="margin:5px 0;font-size:14px">Load JSON files or ZIP<input type=file multiple accept=".json,.zip,application/json,application/zip" onchange="loadCounts(this,'+i+')"></label><small id="hint'+i+'"></small>').join('')+
+ '<small>Include every followers_*.json part for an accurate total. Only counts are saved here. Leave After following blank to use your activity log.</small><button id=saveCountsBtn class=primary onclick="saveCounts()">Save counts</button>')
+}
+function saveCounts(){
+ const nums=['fans0','fans1','out0','out1'].map(id=>document.getElementById(id))
+ if(nums.some(n=>!n.checkValidity())){err.textContent='Use whole numbers from 0 to 9,999,999,999.';return}
+ const [fans,now,start,end]=nums.map(n=>n.value===''?null:Number(n.value))
+ data.instagram={fans,now,start:start??igAccounts().length,end,offset:igChange().net}
+ save()
+}
+const fanFile=/^followers(?:[_-]\d+)?\.json$/i
+function fanList(text){
+ const parsed=JSON.parse(text.replace(/^\uFEFF/,''))
+ const items=Array.isArray(parsed)?parsed:parsed?.relationships_followers
+ ensure(Array.isArray(items),'Choose all followers_*.json files from Instagram.')
+ const result=instagramList('following.json',JSON.stringify(items))
+ ensure(!result.skipped,'Some followers could not be read. Enter the profile count instead.')
+ return result
+}
+async function loadCounts(input,index){
+ if(!input.files.length)return
+ const hint=document.getElementById('hint'+index),button=document.getElementById('saveCountsBtn')
+ const controls=[...body.querySelectorAll('input[type=file]'),button]
+ controls.forEach(n=>n.disabled=true)
+ hint.textContent='Counting on this device…'
+ let fans=null,out=null
+ function merge(group,part){
+  ensure(!part.skipped,'Some names could not be read. Enter your counts manually.')
+  const set=group||new Set()
+  for(const n of part.names)set.add(n.toLowerCase())
+  return set
+ }
+ try{
+  for(const f of input.files){
+   if(/\.zip$/i.test(f.name)){
+    const a=await instagramZip(f,'fans'),b=await instagramZip(f,'following')
+    ensure(a||b,'No Instagram count files found.')
+    if(a)fans=merge(fans,a)
+    if(b)out=merge(out,b)
+   }else{
+    ensure(f.size<=fileLimit,'Choose a smaller file or type the count.')
+    if(fanFile.test(f.name))fans=merge(fans,fanList(await f.text()))
+    else if(followingFile.test(f.name))out=merge(out,instagramList(f.name,await f.text()))
+    else throw Error('Select followers_1.json, following.json or your ZIP.')
+   }
+  }
+  if(!input.isConnected)return
+  if(fans)document.getElementById('fans'+index).value=fans.size
+  if(out)document.getElementById('out'+index).value=out.size
+  hint.textContent=[fans&&fans.size+' followers',out&&out.size+' following'].filter(Boolean).join(' · ')+' loaded. Check totals before saving.'
+ }catch(e){hint.textContent=e.message}
+ finally{input.value='';controls.forEach(n=>n.disabled=false)}
+}
+function cleanQueue(){
+ const valid=new Set(igAccounts().filter(eligible).map(a=>a.id))
+ data.queue=(data.queue||[]).filter(id=>valid.has(id))
+ picks=new Set([...picks].filter(id=>valid.has(id)&&!data.queue.includes(id)))
+}
+function picker(a,i){
+ if(tab||!selecting||!eligible(a))return ''
+ return '<input type=checkbox class=choose aria-label="Select @'+esc(a.h)+'" '+(data.queue.includes(a.id)?'checked disabled':picks.has(a.id)?'checked':'')+' onchange="togglePick('+i+',this.checked)">'
+}
+function togglePick(i,checked){
+ const a=visible[i]
+ if(!eligible(a))return
+ if(checked)picks.add(a.id);else picks.delete(a.id)
+ toolbar()
+}
+function toolbar(){
+ multi.innerHTML=dock.innerHTML=''
+ if(tab||filter>0||!igAccounts().length)return
+ const n=data.queue.length
+ multi.innerHTML='<button onclick="selecting=!selecting;picks.clear();list()">'+(selecting?'Cancel':'Select accounts')+'</button>'+
+ (selecting?'<button onclick="selectVisible()">Select visible</button>':'')+
+ (n?'<button class=primary onclick="runQueue()">Queue ('+n+')</button>':'<small>Instagram only</small>')
+ if(selecting)dock.innerHTML='<b>'+picks.size+' selected</b><button class=bare onclick="picks.clear();list()">Clear</button><button '+(picks.size?'':'disabled')+' onclick="confirmQueue()">Unfollow…</button>'
+}
+function selectVisible(){
+ const allowed=visible.filter(a=>eligible(a)&&!data.queue.includes(a.id))
+ picks=new Set(allowed.map(a=>a.id));list()
+}
+function confirmQueue(){
+ cleanQueue()
+ if(!picks.size)return
+ const chosen=igAccounts().filter(a=>picks.has(a.id))
+ modal('Unfollow on Instagram','<p>Queue '+chosen.length+' selected accounts? You’ll open each profile and unfollow manually. Adding to the queue does not change your counts.</p><div class=queueNames>'+chosen.map(a=>'<div>@'+esc(a.h)+'</div>').join('')+'</div><button class=primary onclick="enqueue()">Add to queue</button>')
+}
+function enqueue(){
+ cleanQueue();data.queue.push(...picks);picks.clear();selecting=false
+ save();runQueue()
+}
+function runQueue(){
+ cleanQueue()
+ const a=igAccounts().find(a=>a.id===data.queue[0])
+ if(!a){modal('Queue complete','<p>Your Instagram snapshot now reflects your recorded changes.</p><button class=primary onclick="dlg.close()">View snapshot</button>');return}
+ modal('Unfollow queue · '+data.queue.length+' left','<p><b>@'+esc(a.h)+'</b><br>'+esc(a.t||'No topics saved')+'</p><p>'+(data.demo?'Demo only. Record a practice decision below.':'Open the profile, tap Following, then Unfollow. Return here to record your decision.')+'</p>'+
+ (data.demo?'':'<a target=_blank rel=noreferrer href="'+urls[0]+a.h+'">Open Instagram profile</a>')+
+ '<button class=primary onclick="finishOne(true)">'+(data.demo?'Simulate unfollow':'I unfollowed this account')+'</button><button style="width:100%" onclick="finishOne(false)">Remove from queue</button><button style="width:100%" onclick="data.queue=[];save()">Clear remaining queue</button><small>Undo records in Activity. Changes on Instagram must be reversed there.</small>')
+}
+function finishOne(done){
+ const id=data.queue.shift(),a=igAccounts().find(a=>a.id===id)
+ if(done&&eligible(a))data.history[id]={...a,decision:'Unfollowed'}
+ save();runQueue()
+}
+
 render()
 dlg.addEventListener('close',()=>{if(!dlg.open)body.replaceChildren()})
