@@ -1,0 +1,94 @@
+'use strict';
+// Connects the app to its own login, storage and AI. app.js asks for "db", "user", "sample" and "downloads";
+// this file provides them through Supabase, so the app itself does not care where it runs.
+(() => {
+const $ = id => document.getElementById(id), cfg = window.FEED_CLEANSER || {}, ready = /^https:\/\//.test(cfg.url || '') && !!cfg.key;
+const sb = ready ? supabase.createClient(cfg.url, cfg.key, {auth: {flowType: 'pkce'}}) : null;
+let who = null;
+
+// ---------- Private storage ----------
+function storage(id) {
+  const mem = new Map(), heard = new Set(); let live = false, last = '';
+  const snap = (path, b) => ({id: path, exists: b !== undefined, data: () => b, metadata: {fromCache: false, hasPendingWrites: false}});
+  const tell = () => { if (live) for (const f of heard) f({docs: [...mem].map(([k, b]) => snap(k, b)), metadata: {fromCache: false}}); };
+  const table = () => sb.from('documents'), fail = e => { throw {code: 'unavailable', message: e.message}; };
+  const doc = path => ({
+    id: path,
+    async get() { const {data, error} = await table().select('body').eq('path', path).maybeSingle(); if (error) fail(error); return snap(path, data?.body); },
+    async set(body) { const {error} = await table().upsert({user_id: id, path, body}, {onConflict: 'user_id,path'}); if (error) fail(error); if (!path.includes('/')) { mem.set(path, body); tell(); } },
+    async delete() { const {error} = await table().delete().eq('path', path); if (error) fail(error); if (mem.delete(path)) tell(); },
+    collection: () => ({doc: x => doc(path + '/' + x)})
+  });
+  async function pull() {
+    // Restore points are left out here: they are only read when someone restores one.
+    let q = table().select('path,body,updated_at').not('path', 'like', 'vault/%').order('updated_at'); if (last) q = q.gt('updated_at', last);
+    const {data, error} = await q; if (error) return live;
+    for (const r of data) { mem.set(r.path, r.body); last = r.updated_at; }
+    const first = !live; live = true; if (first || data.length) tell(); return true;
+  }
+  let soon; const later = () => { clearTimeout(soon); soon = setTimeout(pull, 600); };
+  return {doc, onSnapshot(f) {
+    heard.add(f); if (live) return tell();
+    const go = async () => { if (!await pull()) setTimeout(go, 5000); }; go();
+    sb.channel('docs').on('postgres_changes', {event: '*', schema: 'public', table: 'documents', filter: 'user_id=eq.' + id}, later).subscribe();
+    addEventListener('visibilitychange', () => document.visibilityState === 'visible' && pull()); addEventListener('online', pull);
+  }};
+}
+
+// ---------- AI ----------
+const pause = (s, signal) => new Promise((ok, no) => { const t = setTimeout(ok, s * 1000); signal?.addEventListener('abort', () => { clearTimeout(t); no({code: 'cancelled'}); }, {once: true}); });
+async function call(task, args, signal) {
+  for (let tries = 0; ; tries++) {
+    if (signal?.aborted) throw {code: 'cancelled'};
+    const {data: {session}} = await sb.auth.getSession(); if (!session) throw {code: 'session_expired'};
+    let r, b; try { r = await fetch(cfg.url + '/functions/v1/ai', {method: 'POST', signal, headers: {authorization: 'Bearer ' + session.access_token, apikey: cfg.key, 'content-type': 'application/json'}, body: JSON.stringify({task, args})}); b = await r.json(); }
+    catch (e) { throw {code: e?.name === 'AbortError' ? 'cancelled' : 'upstream_error'}; }
+    if (r.ok) return b.data;
+    // The free AI allows a few requests a minute, so wait and carry on by itself.
+    if (b.error === 'busy' && b.wait <= 70 && tries < 4) { await pause(Math.max(3, b.wait) + 1, signal); continue; }
+    throw {code: {daily_limit: 'rate_limited', busy: 'busy', signed_out: 'session_expired', not_set_up: 'sampling_disabled'}[b.error] || 'upstream_error'};
+  }
+}
+const sample = {limits: async () => ({}), ask: call};
+
+const first = u => u.user_metadata?.full_name || u.user_metadata?.name || '';
+const parts = {
+  db: () => who && {collection: () => storage(who.id)},
+  user: () => who && {id: async () => who.id, me: async () => ({id: who.id, name: first(who), avatarUrl: ''})},
+  sample: () => who && sample,
+  downloads: () => ({save: async ({filename, data}) => { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); }})
+};
+window.claude = {use: async name => parts[name]?.() || null};
+
+// ---------- Sign in ----------
+const msg = (t, bad) => { $('gateMsg').textContent = t; $('gateMsg').className = bad ? 'gerr' : ''; };
+const busy = (b, on) => { b.disabled = on; };
+function open(user) {
+  who = user; document.body.classList.remove('gated'); $('gate').hidden = true; $('main').inert = $('bar').inert = false;
+  $('acctOut').hidden = !!user; $('acctIn').hidden = !user; if (user) $('acctWho').textContent = 'Signed in as ' + (user.email || first(user));
+  $('signinTop').hidden = !!user;
+  for (const s of ['core.js', 'sample.js', 'shots.js', 'app.js']) { const e = document.createElement('script'); e.src = s; e.async = false; document.body.append(e); }
+}
+let mail = '';
+$('gGoogle').onclick = async e => { busy(e.currentTarget, true); const {error} = await sb.auth.signInWithOAuth({provider: 'google', options: {redirectTo: location.origin + location.pathname}}); if (error) { busy($('gGoogle'), false); msg('Google sign-in did not start. Try again, or use your email.', true); } };
+$('gMail').onsubmit = async e => { e.preventDefault(); mail = $('gEmail').value.trim(); const b = $('gSend'); busy(b, true); const {error} = await sb.auth.signInWithOtp({email: mail, options: {emailRedirectTo: location.origin + location.pathname}}); busy(b, false);
+  if (error) return msg(error.status === 429 ? 'Too many emails just now. Wait a few minutes, or use Google.' : 'That email could not be sent. Check the address.', true);
+  $('gMail').hidden = true; $('gCode').hidden = false; $('gDigits').focus(); msg('We sent a code to ' + mail + '. It can take a minute.'); };
+$('gCode').onsubmit = async e => { e.preventDefault(); const b = $('gCheck'); busy(b, true); const {data, error} = await sb.auth.verifyOtp({email: mail, token: $('gDigits').value.replace(/\D/g, ''), type: 'email'}); busy(b, false); if (error || !data.user) return msg('That code is wrong or has expired.', true); open(data.user); };
+$('gBack').onclick = () => { $('gCode').hidden = true; $('gMail').hidden = false; msg(''); };
+$('gLook').onclick = () => open(null);
+for (const id of ['signinTop', 'signinBox']) $(id).onclick = () => location.reload();
+$('signOut').onclick = async e => { busy(e.currentTarget, true); await sb.auth.signOut({scope: 'local'}); location.reload(); };
+$('delAsk').onclick = () => { $('delAsk').hidden = true; $('delBox').hidden = false; };
+$('delNo').onclick = () => { $('delAsk').hidden = false; $('delBox').hidden = true; };
+$('delYes').onclick = async e => { const b = e.currentTarget; busy(b, true); const {error} = await sb.rpc('delete_my_account'); if (error) { busy(b, false); $('delMsg').textContent = 'Your account could not be deleted. Nothing was removed. Try again.'; return; } await sb.auth.signOut({scope: 'local'}).catch(() => {}); location.reload(); };
+
+(async () => {
+  try { const l = JSON.parse(localStorage.getItem('fc-look')); if (l?.theme && l.theme !== 'auto') document.documentElement.dataset.look = l.theme; } catch {}
+  if (!sb) { $('gIn').hidden = true; $('gateLoad').hidden = true; $('gLook').hidden = false; return msg('Sign-in is not connected yet. You can still look around with sample accounts.'); }
+  const {data: {session}} = await sb.auth.getSession(); $('gateLoad').hidden = true;
+  if (session) return open(session.user);
+  $('gIn').hidden = $('gLook').hidden = false;
+})();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+})();

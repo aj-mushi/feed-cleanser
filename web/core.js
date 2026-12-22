@@ -1,0 +1,162 @@
+// Pure logic: platforms, topics, scoring, and reading export files. No DOM here.
+// To add a platform, add one entry to PLATFORMS (and a branch in readJson if its export is unusual).
+const PLATFORMS = {
+  ig: {name: 'Instagram', url: h => 'https://www.instagram.com/' + h + '/', max: 30,
+    how: ['In Instagram, open your profile menu, then Accounts Center.', 'Your information and permissions, then Export your information.', 'Create export for your Instagram profile, Export to device.', 'Pick Followers and following only, All time, format JSON.', 'When Instagram says it is ready, download the ZIP and drop it here as it is.']},
+  tt: {name: 'TikTok', url: h => 'https://www.tiktok.com/@' + h, max: 24,
+    how: ['In TikTok, open Settings and privacy, then Account.', 'Download your data, choose JSON, request it.', 'Come back to the same screen when it is ready and download the ZIP.', 'Drop the ZIP here. Your Following and Followers lists are both inside.']},
+  x: {name: 'X', url: h => 'https://x.com/' + h, max: 15,
+    how: ['The X archive lists account numbers, not usernames, so it cannot be used here.', 'Open your profile, tap Following, and take screenshots as you scroll.', 'Add all the screenshots here at once. They are read on this device and never uploaded.', 'Check the usernames it found, then import. You can also type or paste them.']},
+  th: {name: 'Threads', url: h => 'https://www.threads.com/@' + h, max: 30,
+    how: ['If your Meta export contains a Threads following file, drop that ZIP here.', 'Or open your profile, tap your followers, then Following, and take screenshots as you scroll.', 'Add them all here. They are read on this device and never uploaded.', 'Check the usernames it found, then import.']}
+};
+const TOPICS = ['AI', 'Data & analytics', 'Technology', 'Programming', 'Football', 'Other sports', 'Gaming', 'Books', 'Education', 'Science', 'Business', 'Money', 'News', 'Politics', 'Music', 'Film & TV', 'Anime', 'Comedy & memes', 'Art & design', 'Photography', 'Fashion & beauty', 'Food', 'Fitness', 'Health', 'Travel', 'Nature', 'Faith', 'Motivation', 'Shopping & promos', 'Gossip', 'Drama', 'Clickbait'];
+const START = {AI: 1, 'Data & analytics': 1, Technology: 1, Football: 1, Books: 1, Gossip: -1, Drama: -1, Clickbait: -1};
+
+const idOf = (p, h) => p + ':' + h.toLowerCase();
+const BUCKETS = 32;
+const bucketOf = id => { let n = 7; for (const c of id) n = (n * 31 + c.charCodeAt(0)) >>> 0; return n % BUCKETS; };
+
+// What should happen to an account, given the topic dials. The person's own decision always wins.
+function judge(a, w) {
+  if (a.d === 'done') return {v: 'gone', why: 'You unfollowed this account.'};
+  if (a.d === 'keep') return {v: 'kept', why: 'You chose to keep this one.'};
+  if (a.k === 'person') return {v: 'person', why: 'Looks like someone you know, so it is never suggested for unfollowing.'};
+  if (!a.c) return {v: 'unread', why: 'The AI has not looked at this one yet.'};
+  const t = a.t || [];
+  if (a.c < 2 || !t.length) return {v: 'unsure', why: 'Not enough to go on. Open the profile, or set its topics yourself.'};
+  const up = t.filter(x => w[x] > 0), down = t.filter(x => w[x] < 0);
+  if (up.length && down.length) return {v: 'unsure', why: 'Mixed: ' + up[0] + ' is on your more list, ' + down[0] + ' is on your less list.', up, down};
+  if (up.length) return {v: 'fits', why: 'You want more ' + up.join(' and ') + '.', up, down};
+  if (down.length) return {v: 'off', why: 'You want less ' + down.join(' and ') + '.', up, down};
+  return {v: 'neutral', why: t[0] + ' is neither on your more list nor your less list.', up, down};
+}
+function tally(list, w) {
+  const n = {fits: 0, kept: 0, off: 0, unsure: 0, neutral: 0, person: 0, unread: 0, gone: 0, queue: 0, queueOff: 0};
+  for (const a of list) { const v = judge(a, w).v; n[v]++; if (a.d === 'queue') { n.queue++; if (v === 'off') n.queueOff++; } }
+  n.total = list.length - n.gone;
+  const pool = n.total - n.person, read = pool - n.unread;
+  n.read = read; n.pool = pool;
+  n.enough = pool > 0 && read / pool >= .6;           // below 60% read, no score is shown
+  n.score = read ? Math.round((n.fits + n.kept) * 100 / read) : null;
+  n.after = read - n.off ? Math.round((n.fits + n.kept) * 100 / (read - n.off)) : null;
+  return n;
+}
+
+// ---- Reading files ----
+function cleanHandle(v, p) {
+  if (typeof v !== 'string') return '';
+  let s = v.trim();
+  if (/^https?:/i.test(s)) {
+    try { const u = new URL(s); if (!/(^|\.)(instagram|tiktok|threads|x|twitter)\.(com|net)$/i.test(u.hostname)) return ''; s = u.pathname.replace(/^\/(_u\/)?/, '').split('/')[0]; } catch { return ''; }
+  }
+  s = s.replace(/^@/, '');
+  if (!/^[a-z0-9_][a-z0-9._]*$/i.test(s) || s.length > PLATFORMS[p].max || s.includes('..') || s.endsWith('.')) return '';
+  if (p === 'x' && s.includes('.')) return '';
+  return s;
+}
+function readJson(name, text, p) {
+  let doc;
+  text = text.replace(/^\uFEFF/, '');
+  if (/^\s*window\.YTD\./.test(text)) throw Error('The X archive only holds account numbers, not usernames. Add screenshots of your Following list, or paste your usernames.');
+  try { doc = JSON.parse(text); } catch { throw Error(name + ' is not readable JSON. Drop the original file from the platform.'); }
+  const out = {fol: [], fans: [], hasFol: false, hasFans: false, skipped: 0};
+  const take = (arr, fans) => {
+    out[fans ? 'hasFans' : 'hasFol'] = true;
+    for (const it of arr) {
+      const s = Array.isArray(it?.string_list_data) ? it.string_list_data[0] : null;
+      const tries = typeof it === 'string' ? [it] : [s?.value, s?.href, it?.title, it?.UserName, it?.Username, it?.username, it?.handle, it?.screen_name];
+      const h = tries.map(x => cleanHandle(x, p)).find(Boolean);
+      if (!h) { out.skipped++; continue; }
+      const n = it?.full_name || it?.display_name || it?.name || '';
+      out[fans ? 'fans' : 'fol'].push({h, n: typeof n === 'string' ? n.slice(0, 80) : ''});
+    }
+  };
+  const fansFile = /^followers?([_-]\d+)?\./i.test(name);
+  if (Array.isArray(doc)) take(doc, fansFile);
+  else (function walk(o, depth) {
+    if (!o || typeof o !== 'object' || depth > 6) return;
+    for (const [k, v] of Object.entries(o)) {
+      if (Array.isArray(v)) {
+        if (/^(relationships_followers|FansList|followers|Fans)$/i.test(k)) take(v, true);
+        else if (/^(relationships_following|Following|text_post_app_text_post_app_following|data)$/i.test(k)) take(v, false);
+      } else walk(v, depth + 1);
+    }
+  })(doc, 0);
+  return out;
+}
+function readText(name, text, p) {
+  if (/\.(json|js)$/i.test(name)) return readJson(name, text, p);
+  const out = {fol: [], fans: [], hasFol: false, hasFans: false, skipped: 0};
+  const fans = /follower|fans/i.test(name), key = fans ? 'fans' : 'fol';
+  out[fans ? 'hasFans' : 'hasFol'] = true;
+  if (/\.html?$/i.test(name)) {
+    for (const m of text.matchAll(/<a\b[^>]*?\bhref\s*=\s*["'](https?:[^"']+)["']/gi)) { const h = cleanHandle(m[1], p); if (h) out[key].push({h, n: ''}); }
+  } else for (const line of text.split(/\r?\n/)) {
+    const l = line.trim().replace(/^Username:\s*/i, '');
+    if (!l || /^(date|handle|username)\b/i.test(l)) continue;
+    const [first, ...rest] = l.split(/[,\t;]/).map(x => x.trim().replace(/^"|"$/g, ''));
+    const h = cleanHandle(first, p);
+    if (h) out[key].push({h, n: (rest[0] || '').slice(0, 80)}); else out.skipped++;
+  }
+  return out;
+}
+// Reads the ZIP directory and only the follower files, so a large media export stays fast.
+async function readZip(file, p) {
+  const bad = 'This ZIP could not be opened. Unzip it and drop the following file itself.';
+  const view = async (at, n) => { if (at < 0 || at + n > file.size) throw Error(bad); return new DataView(await file.slice(at, at + n).arrayBuffer()); };
+  const tail = Math.min(file.size, 65557), end = await view(file.size - tail, tail);
+  let i = tail - 22; while (i >= 0 && end.getUint32(i, true) !== 0x06054b50) i--;
+  if (i < 0) throw Error(bad);
+  const size = end.getUint32(i + 12, true), offset = end.getUint32(i + 16, true);
+  if (size > 32e6) throw Error(bad);
+  const dir = await view(offset, size), dec = new TextDecoder(), found = [];
+  for (let at = 0; at + 46 <= size;) {
+    if (dir.getUint32(at, true) !== 0x02014b50) throw Error(bad);
+    const len = dir.getUint16(at + 28, true), path = dec.decode(new Uint8Array(dir.buffer, at + 46, len)), name = path.split('/').pop();
+    const ok = p === 'tt' ? /(user_data.*\.json|^(following|followers?)( list)?\.txt)$/i.test(name)
+      : /^(following|followers?)([_-]\d+)?\.(json|html?)$/i.test(name) && (p === 'th') === /threads/i.test(path);
+    if (ok && !path.startsWith('__MACOSX')) found.push({name, at: dir.getUint32(at + 42, true), bytes: dir.getUint32(at + 20, true), raw: dir.getUint32(at + 24, true), how: dir.getUint16(at + 10, true)});
+    at += 46 + len + dir.getUint16(at + 30, true) + dir.getUint16(at + 32, true);
+  }
+  if (!found.length) throw Error('No ' + PLATFORMS[p].name + ' following list in this ZIP. Check that the platform chosen above matches the file.');
+  const json = found.some(f => /json$/i.test(f.name)), out = [];
+  for (const f of found.filter(f => !json || /json$/i.test(f.name)).slice(0, 100)) {
+    if (f.raw > 200e6) throw Error(bad);
+    const h = await view(f.at, 30), from = f.at + 30 + h.getUint16(26, true) + h.getUint16(28, true);
+    let s = file.slice(from, from + f.bytes).stream();
+    if (f.how === 8) s = s.pipeThrough(new DecompressionStream('deflate-raw'));
+    out.push(readText(f.name, await new Response(s).text(), p));
+  }
+  return out;
+}
+function mergeReads(parts) {
+  const r = {fol: new Map(), fans: new Map(), hasFol: false, hasFans: false, skipped: 0, dupes: 0};
+  for (const x of parts) {
+    r.hasFol ||= x.hasFol; r.hasFans ||= x.hasFans; r.skipped += x.skipped || 0;
+    for (const k of ['fol', 'fans']) for (const a of x[k]) { const id = a.h.toLowerCase(); if (r[k].has(id)) r.dupes++; else r[k].set(id, a); }
+  }
+  return r;
+}
+// Applies an import. complete = the file is the whole following list, so absences mean something.
+function applyImport(acc, p, r, complete, now) {
+  const info = {added: 0, confirmed: 0, reopened: 0, left: 0}, touched = new Set();
+  if (r.hasFol) {
+    if (complete) for (const [id, a] of acc) if (a.p === p && a.f && !r.fol.has(a.h.toLowerCase())) {
+      if (a.d === 'done') { info.confirmed++; a.ok = 1; } else info.left++;
+      a.f = 0; touched.add(id); if (!a.b && a.d !== 'done') acc.delete(id);
+    }
+    for (const [k, x] of r.fol) {
+      const id = p + ':' + k, a = acc.get(id);
+      if (!a) { acc.set(id, {p, h: x.h, n: x.n, f: 1, at: now}); info.added++; }
+      else { if (!a.f) { info.added++; if (a.d === 'done') { a.d = ''; a.ok = 0; } } else if (a.d === 'done' && complete) { a.d = 'queue'; info.reopened++; } a.f = 1; if (x.n && !a.n) a.n = x.n; }
+      touched.add(id);
+    }
+  }
+  if (r.hasFans) {
+    if (complete) for (const [id, a] of acc) if (a.p === p && a.b && !r.fans.has(a.h.toLowerCase())) { a.b = 0; touched.add(id); if (!a.f && a.d !== 'done') acc.delete(id); }
+    for (const [k, x] of r.fans) { const id = p + ':' + k, a = acc.get(id); if (a) a.b = 1; else acc.set(id, {p, h: x.h, n: x.n, f: 0, b: 1, at: now}); touched.add(id); }
+  }
+  return {info, touched};
+}
+if (typeof module !== 'undefined') module.exports = {PLATFORMS, TOPICS, START, judge, tally, cleanHandle, readText, readZip, mergeReads, applyImport, idOf, bucketOf};

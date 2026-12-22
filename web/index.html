@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Feed Cleanser</title>
+<meta name="description" content="See who you follow on Instagram, TikTok, X and Threads, and keep the feed you want.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'none'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="vendor/manrope.css">
+<link rel="stylesheet" href="vendor/icons.css">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#cfbcff"><meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f4f8,#131119);--fade:light-dark(#cfbcff,#33265c);--card:light-dark(#fff,#1f1c29);--ink:light-dark(#19142b,#f5f2fc);--mute:light-dark(#645f75,#aea7c0);--line:light-dark(#eae8f0,#35303f);--track:light-dark(#eeecf4,#2d2938);--violink:light-dark(#6a3fd6,#c4adff);--soft:light-dark(#f0eaff,#332a4d);--pri:light-dark(#19142b,#cdb9ff);--prit:light-dark(#fff,#19142b);--vio:light-dark(#8353ee,#ab8bff);--green:#22b35e;--red:#ff5b5b;--amber:#ffab1a;--blue:#3f82ff;--shade:0 8px 24px light-dark(#3c2a7a0f,#0000);--font:Manrope}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}:root[data-look=light]:root{color-scheme:light}:root[data-look=dark]:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:76px}
+html{background:var(--bg)}body{margin:0;color:var(--ink);font:500 16px/1.5 var(--font),system-ui,sans-serif;overflow-x:clip}body::before{content:"";position:fixed;inset:0 0 auto;height:min(400px,55vh);z-index:-1;background:linear-gradient(var(--fade),var(--bg))}
+h1,h2,h3{line-height:1.15;margin:0;text-wrap:balance;letter-spacing:-.015em}h1{font-size:clamp(30px,4.4vw,40px);font-weight:800}h2{font-size:21px;font-weight:700}h3{font-size:18px;font-weight:700}p{margin:0;max-width:64ch}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 20px;border-radius:16px;font-weight:700;background:var(--soft);color:var(--violink);text-decoration:none;text-align:center}
+.btn.primary{background:var(--pri);color:var(--prit)}.btn.ink{background:var(--ink);color:var(--card)}.btn.bad{background:light-dark(#ffe6e6,#4a2030);color:light-dark(#b3182b,#ffb3b3)}.btn.good{background:light-dark(#dcf7e6,#173c2a);color:light-dark(#0b6b34,#8ff0b5)}.btn.ghost{background:none;box-shadow:inset 0 0 0 2px var(--line);color:var(--ink)}.btn.small{min-height:44px;padding:8px 15px;font-size:15px;border-radius:14px}
+.btn:disabled{opacity:.5;cursor:default}.btn:active:not(:disabled){transform:scale(.97)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input:not([type=file]):not([type=checkbox]),select,textarea{width:100%;min-height:48px;padding:11px 15px;border-radius:16px;border:1.5px solid var(--line);background:var(--card);font-size:16px}
+label{font-weight:700}.mute{color:var(--mute)}.sm{font-size:14px}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.spread{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between}.stack{display:grid;gap:14px;align-content:start}
+.page{max-width:1120px;margin:auto;padding:22px max(16px,3vw) 48px;display:grid;gap:22px}
+.box{background:var(--card);border-radius:26px;padding:20px;box-shadow:var(--shade);border:1px solid light-dark(#fff,#2a2636)}
+.link{font-weight:700;color:var(--violink);min-height:44px;text-align:left;text-decoration:none;display:inline-grid;align-items:center}a{color:var(--violink)}[hidden]{display:none!important}
+.ico{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:15px;color:var(--c);background:color-mix(in srgb,var(--c) 16%,var(--card))}.ico svg{width:24px;height:24px}.ico i{font-size:25px;line-height:1}
+.meter{height:7px;border-radius:9px;background:var(--track);overflow:hidden}.meter i{display:block;height:100%;border-radius:9px;background:var(--c,var(--vio));transition:width .4s}
+.pick{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:-3px;padding:3px}.pick button{flex:none;min-height:44px;padding:8px 17px;border-radius:99px;font-weight:600;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}.pick button[aria-pressed=true]{background:var(--pri);color:var(--prit);box-shadow:none}
+.pick.track{gap:0;margin:0;padding:4px;border-radius:99px;background:var(--card);overflow:hidden;width:100%;max-width:560px}.pick.track button{flex:1 1 auto;background:none!important;box-shadow:none;padding:8px 6px;font-size:15px;white-space:nowrap}
+/* Gliding pills: one bead per group slides under the labels and follows a finger. */
+.track,.seg,#nav{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.track,.seg{position:relative;touch-action:pan-y}.track>button,.seg>button,#nav>a{position:relative;z-index:1;transition:color .2s,scale .18s}
+.bead{position:absolute;z-index:0;top:4px;bottom:4px;border-radius:99px;pointer-events:none;background:var(--b,var(--pri));transition:left .42s cubic-bezier(.3,1.35,.5,1),width .42s cubic-bezier(.3,1.35,.5,1),background .25s,scale .2s,opacity .2s}
+.glide .bead{transition:left .06s linear,width .2s,background .2s,scale .2s,opacity .2s;scale:1.05 1.08}.still .bead{transition:none}
+.track.glide>button{color:var(--ink)!important}.track.glide>button.hot{color:var(--prit)!important}
+@media(min-width:900px){.pick:not(.track){flex-wrap:wrap}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script defer src="vendor/d3-hierarchy.min.js"></script>
+</head><body data-v="mix" class="gated">
+<style>
+#bar{display:flex;align-items:center;gap:8px 16px;position:sticky;top:0;z-index:5;min-height:64px;padding:8px max(16px,calc((100vw - 1120px)/2 + 3vw));background:color-mix(in srgb,var(--fade) 78%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);--claude-color:var(--ink);--claude-background:transparent}
+/* Sun and moon are one drawing: the rays fold in while a bite slides across the disc. */
+#themeBtn{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--card);transition:scale .18s}#themeBtn:active{scale:.82}#themeBtn svg{width:25px;height:25px;overflow:visible;transition:rotate .7s cubic-bezier(.3,1.5,.5,1)}
+#themeBtn g,#themeBtn circle{transform-origin:12px 12px;transition:transform .6s cubic-bezier(.3,1.5,.5,1),opacity .3s}#themeBtn .orb{transform:scale(.58)}#themeBtn .cut{transform:translate(17px,-13px)}
+[data-dark] #themeBtn svg{rotate:-20deg}[data-dark] #themeBtn .rays{transform:rotate(90deg) scale(.2);opacity:0}[data-dark] #themeBtn .orb{transform:none}[data-dark] #themeBtn .cut{transform:translate(5px,-3.5px)}
+/* The new theme opens as a growing circle from the button. */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}::view-transition-old(root){z-index:0}::view-transition-new(root){z-index:1}
+.brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:18px;letter-spacing:-.02em;white-space:nowrap;margin-right:auto}.brand svg{width:32px;height:32px}
+#nav{display:flex;gap:2px}#nav a{display:grid;place-items:center;min-height:44px;padding:6px 15px;border-radius:14px;color:inherit;text-decoration:none;font-weight:600}#nav svg{display:none}#nav{position:relative}#nav .bead{top:0;bottom:0;border-radius:14px;--b:var(--card)}
+@media(max-width:700px){#bar{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--fade)}#nav{position:fixed;inset:auto 14px calc(12px + env(safe-area-inset-bottom,0px));z-index:6;max-width:460px;margin:auto;display:grid;grid-template-columns:repeat(5,1fr);align-items:end;gap:0;padding:6px;touch-action:none;border-radius:34px;color:var(--ink);box-shadow:inset 0 1px 0 light-dark(#ffffffee,#ffffff38),inset 0 -1px 0 light-dark(#ffffff80,#ffffff14),inset 0 0 0 1px light-dark(#ffffffa6,#ffffff1f),0 0 0 .5px light-dark(#2c1d5c1a,#0000),0 12px 32px light-dark(#2c1d5c26,#0008)}
+/* The glass is larger than the dock and clipped to it, so the blur stays even up to the rim. */
+#nav::before{content:"";position:absolute;inset:-60px;z-index:-1;clip-path:inset(60px round 34px);background:light-dark(#ffffff5c,#2a263a73);-webkit-backdrop-filter:blur(14px) saturate(2.2) brightness(1.04);backdrop-filter:blur(14px) saturate(2.2) brightness(1.04)}
+#nav a{padding:5px 2px 4px;min-height:54px;font-size:13px;font-weight:600;border-radius:28px;gap:0;align-content:center;transition:background .3s,scale .18s}#nav a:active{scale:.92}#nav svg{display:block;width:24px;height:24px}#nav:not(.glide) a[aria-current],#nav a.hot{color:var(--violink)}#nav .bead{top:6px;bottom:6px;border-radius:28px;--b:light-dark(#ffffffa8,#ffffff1c);box-shadow:inset 0 1px 0 light-dark(#fff,#ffffff40),inset 0 0 0 1px light-dark(#ffffffd0,#ffffff1a),0 4px 14px light-dark(#2c1d5c1f,#0006)}#nav .bead.off{opacity:0;scale:.6}#nav .add{align-content:end}#nav .add svg{width:66px;height:66px;padding:17px;margin-top:-40px;margin-bottom:1px;border-radius:50%;background:var(--pri);color:var(--prit);border:4px solid light-dark(#fff,#2a263a);box-shadow:0 8px 20px light-dark(#2c1d5c4d,#000a);transition:scale .3s cubic-bezier(.3,1.6,.5,1),background .25s}#nav .add:active svg,#nav .add.hot svg{scale:1.1}#nav .add[aria-current] svg,#nav .add.hot svg{background:var(--vio)}
+body{padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))}}
+@media(prefers-reduced-transparency:reduce){#nav::before{background:var(--card)}}
+</style>
+<header id="bar" inert><span class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#19142b"/><circle cx="14" cy="18" r="8.5" fill="#9b86ff"/><path d="M9 17a5.5 5.5 0 0 1 4-4.5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="24" cy="10" r="4" fill="#ffab1a"/></svg>Feed Cleanser</span>
+<nav id="nav" aria-label="Main"><i class="bead" aria-hidden="true"></i>
+<a href="#mix"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 3.4a1.6 1.6 0 0 1 2 0l7.4 6.2c.4.3.6.8.6 1.3V19a2 2 0 0 1-2 2h-4v-6h-6v6H5a2 2 0 0 1-2-2v-8.1c0-.5.2-1 .6-1.3z"/></svg>Home</a>
+<a href="#clean"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M7 3.5h10M9 13.5l2.2 2.2 4-4"/></svg>Clean</a>
+<a href="#import" class="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg>Import</a>
+<a href="#follow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10" cy="8" r="4"/><path d="M3 20c0-8 14-8 14 0M19 7v6M16 10h6"/></svg>Follow</a>
+<a href="#topics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h7M17 7h3M4 17h3M13 17h7"/><circle cx="14" cy="7" r="2.6"/><circle cx="10" cy="17" r="2.6"/></svg>Topics</a>
+</nav><button id="signinTop" class="btn small" hidden>Sign in</button>
+<button id="themeBtn" data-act="theme" aria-label="Switch to dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><mask id="bite"><rect width="24" height="24" fill="#fff"/><circle class="cut" cx="12" cy="12" r="7.5" fill="#000"/></mask><g class="rays" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 1.8v2M12 20.2v2M1.8 12h2M20.2 12h2M4.8 4.8l1.4 1.4M17.8 17.8l1.4 1.4M4.8 19.2l1.4-1.4M17.8 6.2l1.4-1.4"/></g><circle class="orb" cx="12" cy="12" r="8.6" fill="currentColor" mask="url(#bite)"/></svg></button></header>
+<main id="main" inert>
+<style>
+#note{background:light-dark(#fff3da,#3a2c10);color:light-dark(#4d3200,#ffe2ab);font-weight:600;font-size:15px;line-height:1.35}#note>div{max-width:1120px;margin:auto;padding:9px max(16px,3vw);display:flex;gap:14px;align-items:center;justify-content:space-between}#noteBtns{flex:none}#note .btn{background:light-dark(#4d3200,#ffe2ab);color:light-dark(#fff,#3a2c10)}
+</style>
+<div id="note" hidden><div><span id="noteText"></span><span class="row" id="noteBtns"></span></div></div>
+
+<section id="v-mix" data-view>
+<style>
+.top>div{max-width:1120px;margin:auto;padding:18px max(16px,3vw) 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:20px 40px;align-items:center}.hi{text-align:left;display:flex;gap:16px;align-items:center}.hi img,.hi>span{flex:none;width:60px;height:60px;border-radius:50%;object-fit:cover;background:var(--card);display:grid;place-items:center;font-weight:800;font-size:24px;border:3px solid var(--card)}#headline{font-size:19px;font-weight:700}#hello{text-wrap:wrap}@media(max-width:480px){#hello{font-size:26px}.hi{gap:12px}.hi img,.hi>span{width:54px;height:54px}}
+.night{position:relative;overflow:hidden;background:var(--card);box-shadow:var(--shade);border-radius:26px;padding:20px 22px;display:grid;gap:12px;min-height:176px}.night .big{font-size:44px;font-weight:800;line-height:1;letter-spacing:-.03em}.night p{color:var(--mute)}.night>svg{position:absolute;right:6px;top:4px;width:132px;height:112px}.night .btn{justify-self:start}
+.cols{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:22px}.c5{grid-column:span 5}.c7{grid-column:span 7}.c6{grid-column:span 6}
+@media(max-width:860px){.top>div{grid-template-columns:minmax(0,1fr)}.c5,.c6,.c7{grid-column:1/-1}}
+.sum{display:grid;grid-template-columns:minmax(120px,1fr) minmax(0,1.25fr);gap:18px;align-items:center}.ring{position:relative;display:grid;place-items:center;aspect-ratio:1;max-width:210px;width:100%;margin:auto}.ring svg{position:absolute;inset:0;width:100%;height:100%}.ring circle{transition:stroke-dashoffset .5s}.ring b{display:block;font-size:34px;font-weight:800;line-height:1.05;text-align:center;letter-spacing:-.03em}.ring span{font-size:14px;color:var(--mute);text-align:center;display:block}
+.sum>div:last-child{display:grid;gap:12px}.line{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;align-items:center;width:100%;text-align:left;min-height:62px}.line .meter{margin-top:5px}.line b{font-size:18px}
+.goal{background:light-dark(#fff4d9,#33280f);border-color:light-dark(#ffe3a3,#54431a);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center}.goal .mute{color:light-dark(#6b5321,#dcc58d)}.goal .meter{background:light-dark(#ffe3a3,#54431a);--c:#ff9d0a;height:9px;position:relative}.goal>svg{width:84px;height:84px}
+.steps2{display:grid}.step{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:11px 0;text-align:left;width:100%;color:inherit;text-decoration:none;border-top:1px solid var(--line)}.step:first-child{border:0}.step b,.step div>span{display:block}.step div>span{font-size:14px;color:var(--mute);line-height:1.35}.step .ring{width:48px;flex:none}.step .ring b{font-size:13px;letter-spacing:0;font-weight:700}
+.plats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}@media(max-width:860px){.plats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.plat{padding:16px;display:grid;gap:10px;align-content:start;text-align:left}.plat .n{font-size:25px;font-weight:800;line-height:1.1}.bars{display:flex;align-items:end;gap:5px;height:54px}.bars i{flex:1;max-width:13px;border-radius:6px;background:var(--c);min-height:6px}
+#foam{display:block;width:100%;height:auto;max-width:600px;margin:auto}#foam .d{cursor:pointer;transition:fill .35s}#foam .d:hover{stroke:var(--ink);stroke-width:2.5}#foam .g{cursor:pointer}#foam .g circle{fill:var(--soft)}#foam .hi{stroke:var(--card)}#foam rect{fill:var(--ink)}#foam text{font:700 13px var(--font),sans-serif;fill:var(--card);text-anchor:middle}@media(max-width:639px){#foam text{font-size:13px}}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 18px}.keys button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;min-height:46px;border-bottom:1px solid var(--line)}.keys i{width:14px;height:14px;border-radius:50%}
+.pbar{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:15px;line-height:1.25}.pbar b{text-align:right}
+.map{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:center}@media(max-width:860px){.map{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="top"><div>
+ <div class="stack" style="gap:14px"><button class="hi" data-act="look" title="Change your name"><span id="me" aria-hidden="true"></span><h1 id="hello">Hello</h1></button><div><p id="headline">Opening your feed</p><p id="subline" class="mute"></p></div></div>
+ <div class="night"><svg viewBox="0 0 132 112" aria-hidden="true"><circle cx="78" cy="58" r="40" fill="#a688ff"/><circle cx="78" cy="58" r="40" fill="url(#gl)"/><path d="M52 52a28 28 0 0 1 17-20" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none"/><circle cx="116" cy="24" r="11" fill="#ffab1a"/><circle cx="112" cy="94" r="7" fill="#ff7b7b"/><circle cx="32" cy="22" r="5" fill="#4fd18b"/><defs><linearGradient id="gl" x2="1" y2="1"><stop stop-color="#dccfff"/><stop offset="1" stop-color="#8353ee"/></linearGradient></defs></svg><p>Sorted so far</p><div><span class="big" id="sorted">0</span> <span id="sortedOf"></span></div><div class="meter" id="sortedBar"><i></i></div><button class="btn small primary" id="goClean">Review misfits</button></div>
+</div></div>
+<div class="page">
+ <div class="pick track" id="platPick" role="group" aria-label="Platform"></div>
+ <div class="cols">
+  <div class="c6 stack"><h2>Your feed today</h2><div class="box sum" id="summary"></div><div class="box goal" id="goal"></div></div>
+  <div class="c6 stack"><h2>Your steps</h2><div class="box steps2" id="steps" style="padding-block:8px"></div></div>
+ </div>
+ <div class="stack"><div class="spread"><h2>Platforms</h2><span class="mute sm">Tap one to update its numbers</span></div><div class="plats" id="plats"></div></div>
+ <div class="stack"><div class="spread"><h2>Who you follow</h2><span class="mute sm">The AI’s best guess from what is public. People you know are left out.</span></div><div class="cols"><div class="box stack c6"><h3>Who runs the account</h3><div id="pSex" class="stack" style="gap:12px"></div></div><div class="box stack c6"><h3>Where they’re based</h3><div id="pWhere" class="stack" style="gap:12px"></div></div></div><div id="peopleAct"></div></div>
+ <div class="stack"><h2>What you follow, by topic</h2><div class="box map"><div><svg id="foam" role="img"></svg><p id="foamNote" class="mute sm" style="text-align:center;margin:8px auto 0"></p></div><div class="keys" id="keys"></div></div></div>
+</div></section>
+
+<section id="v-clean" data-view hidden>
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:22px;align-items:start}@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.swipe{touch-action:pan-y;user-select:none;-webkit-user-select:none;display:grid;gap:16px;padding:24px}
+.who{display:flex;gap:14px;align-items:center}.who h2,.who h3{overflow-wrap:anywhere}
+.av{flex:none;display:grid;place-items:center;border-radius:50%;width:46px;height:46px;font-weight:800;font-size:16px;color:var(--ink);background:color-mix(in srgb,var(--c) 26%,var(--card))}.swipe .av{width:76px;height:76px;font-size:25px}.swipe h2{font-size:25px}
+.verdict{border-radius:18px;padding:14px 16px;background:color-mix(in srgb,var(--c) 15%,var(--card));display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;align-items:center}.verdict i{width:12px;height:42px;border-radius:9px;background:var(--c);grid-row:1/3}.verdict b{font-size:18px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}.tag{padding:4px 12px;border-radius:99px;font-size:14px;font-weight:600;background:var(--track)}.tag.up{background:light-dark(#dcf7e6,#173c2a);color:light-dark(#0b6b34,#8ff0b5)}.tag.down{background:light-dark(#ffe6e6,#4a2030);color:light-dark(#b3182b,#ffb3b3)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px}.acts .btn{min-height:56px;font-size:17px}
+.list{display:grid;padding-block:6px}.item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.item:first-child{border:0}.item .name{text-align:left;min-height:44px}.item .name b,.item .name span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.item .name span{font-size:14px;color:var(--mute)}
+.empty{display:grid;gap:12px;justify-items:start}
+@media(max-width:560px){.item.wide{grid-template-columns:auto minmax(0,1fr)}.item.wide>.row{grid-column:1/-1}}
+</style>
+<div class="page"><h1 id="cleanHead">Clean</h1><div class="pick track" id="cleanPick" role="group" aria-label="Clean step"></div><div id="cleanTools" class="stack"></div><div id="cleanGrid"><div id="cleanTop"></div><div class="stack" id="cleanList"></div></div></div>
+</section>
+
+<section id="v-follow" data-view hidden>
+<style>.sugs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:16px}.gap{display:grid;grid-template-columns:auto minmax(80px,130px) minmax(0,1fr) auto;gap:12px;align-items:center;min-height:58px;width:100%;text-align:left;font-weight:600;line-height:1.25}.gap .meter{height:10px}</style>
+<div class="page"><h1 id="gapHead">Accounts worth following</h1>
+ <div class="two"><div class="box stack"><h2>Topics you want more of</h2><p class="mute" id="gapSub"></p><div id="gaps"></div></div>
+ <form class="box stack" id="askForm"><h2>Find accounts for me</h2><div><label for="askP">Platform</label><select id="askP"></select></div><div><label for="askT">Topic</label><select id="askT"></select></div><div><label for="askX">Anything specific?</label><input id="askX" maxlength="120" placeholder="Tanzanian creators, in Swahili" autocomplete="off"></div><button class="btn primary" id="askBtn">Find accounts</button><p id="askMsg" class="mute sm" role="status"></p></form></div>
+ <div class="stack" style="gap:30px" id="followLow"></div></div>
+</section>
+
+<section id="v-topics" data-view hidden>
+<style>
+.dials{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,345px),1fr));gap:12px}.dial{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:3px 12px;align-items:center;padding:12px;border-radius:20px}.dial .n{font-weight:700;overflow-wrap:anywhere;line-height:1.25}.dial small{font-size:14px;color:var(--mute)}
+.dial .meter{--c:#a6a9c2}.dial.up .meter{--c:var(--green)}.dial.down .meter{--c:var(--red)}
+.dial .ico{grid-row:1/3}.seg{display:flex;grid-row:1/3;grid-column:3;background:var(--track);border-radius:99px;padding:3px}.seg button{min-width:46px;min-height:44px;border-radius:99px;font-weight:600;font-size:14px;padding:0 7px;color:var(--mute)}.seg .bead{top:3px;bottom:3px;box-shadow:0 1px 5px #1a1a4026}.seg:not(.glide) [aria-pressed=true],.seg .hot{color:#fff;font-weight:700}.seg:not(.glide) [data-w="0"][aria-pressed=true],.seg [data-w="0"].hot{color:var(--ink)}
+.inline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+</style>
+<div class="page"><div><h1>What you want in your feed</h1><p class="mute">Your fit score and every suggestion follow these settings.</p></div>
+ <div class="two"><form id="sayForm" class="box stack"><label for="say">Describe your ideal feed</label><textarea id="say" rows="2" maxlength="600" placeholder="More data careers and Premier League tactics, less celebrity news"></textarea><div><button class="btn primary" id="sayBtn">Set the topics for me</button></div></form>
+ <form id="addForm" class="box stack"><label for="addTopic">Add your own topic</label><div class="inline"><input id="addTopic" maxlength="40" placeholder="Tanzanian football" autocomplete="off"><button class="btn">Add</button></div><p class="mute sm">The AI looks for it the next time it reads your accounts.</p></form></div>
+ <div class="dials" id="dials"></div><div><button class="btn" data-act="alltopics" id="allTopics"></button></div></div>
+</section>
+
+<section id="v-import" data-view hidden>
+<style>.drop{display:grid;place-items:center;gap:8px;text-align:center;padding:32px 20px;cursor:pointer;border:2px dashed var(--vio);background:var(--card);border-radius:26px}.drop.over{border-style:solid}.drop input{position:absolute;opacity:0;width:1px;height:1px}.drop:focus-within{outline:3px solid var(--blue)}.drop span{font-weight:500}.how{list-style:none;margin:0;padding:0;counter-reset:s}.how li{counter-increment:s;position:relative;padding:0 0 18px 44px}.how li::before{content:counter(s);position:absolute;left:0;top:-2px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--pri);color:var(--prit);font-weight:700;font-size:14px}.how li:not(:last-child)::after{content:"";position:absolute;left:13px;top:30px;bottom:4px;border-left:2px dashed var(--line)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:12px}.nums b{display:block;font-size:27px;font-weight:800;line-height:1.15}.nums span{font-size:14px;color:var(--mute)}</style>
+<div class="page"><div><h1>Bring in who you follow</h1><p class="mute">Export files and screenshots are read on this device and never uploaded. Usernames and display names go to the AI when you press Read them. <a href="privacy.html">How your data is used</a></p></div>
+ <div class="pick track" id="impPick" role="group" aria-label="Platform to import"></div><div id="preview" role="status"></div>
+ <div class="two"><div class="stack"><label class="drop" id="drop"><input type="file" id="file" multiple><span class="ico" style="--c:#8353ee;width:60px;height:60px;border-radius:20px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg></span><h2>Add your export or screenshots</h2><span class="mute">ZIP, JSON, HTML, CSV, TXT or images</span></label>
+  <form id="pasteForm" class="box stack"><label for="paste">Or paste usernames, one per line</label><textarea id="paste" rows="3" placeholder="@username"></textarea><div><button class="btn">Check this list</button></div></form></div>
+  <div class="box stack"><h2 id="howHead"></h2><ol class="how" id="how"></ol></div></div>
+ <div class="box stack"><h2>Your data and backups</h2><p class="mute" id="saved"></p><div id="points"></div><div class="row"><button class="btn" id="exportBtn">Download a backup</button><label class="btn" style="cursor:pointer">Restore a backup<input type="file" id="restore" accept=".json" style="position:absolute;opacity:0;width:1px"></label><button class="btn bad" id="wipeBtn">Delete everything</button></div></div><div class="box stack"><h2>Your account</h2><div id="acctOut" class="stack"><p class="mute">Sign in to save your work and open it on any device.</p><div><button class="btn primary" id="signinBox">Sign in</button></div></div><div id="acctIn" class="stack" hidden><p class="mute" id="acctWho"></p><div class="row"><button class="btn" id="signOut">Sign out</button><button class="btn bad" id="delAsk">Delete my account</button></div><div id="delBox" class="stack" hidden><p><b>Delete your account and everything in it?</b> This removes your lists, decisions, restore points and login. It cannot be undone.</p><div class="row"><button class="btn bad" id="delYes">Delete it all</button><button class="btn ghost" id="delNo">Keep my account</button></div><p id="delMsg" role="alert"></p></div></div><p class="sm"><a href="privacy.html">Privacy</a></p></div></div>
+</section>
+</main>
+<style>
+dialog{border:0;border-radius:28px;padding:24px;width:min(560px,calc(100vw - 24px));max-height:88vh;background:var(--card);color:var(--ink)}dialog::backdrop{background:#0d0d1ab3}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{min-height:44px;padding:6px 14px;border-radius:99px;font-weight:600;font-size:15px;background:var(--track)}.chips button[aria-pressed=true]{background:var(--pri);color:var(--prit)}
+#toast{position:fixed;z-index:20;left:50%;bottom:calc(126px + env(safe-area-inset-bottom,0px));translate:-50% 0;background:#19142b;color:#fff;border-radius:18px;padding:6px 10px 6px 20px;min-height:48px;display:flex;gap:12px;align-items:center;font-weight:600;width:max-content;max-width:calc(100vw - 24px);box-shadow:0 8px 26px #0006}#toast button{color:#c3b6ff;font-weight:800;min-height:44px;padding:0 10px}
+</style>
+<style>
+body.gated{overflow:hidden}#gate{position:fixed;inset:0;z-index:30;overflow:auto;display:grid;place-items:center;padding:24px 16px;background:linear-gradient(var(--fade),var(--bg) 60%)}#gate[hidden]{display:none}
+.gcard{width:min(420px,100%);display:grid;gap:18px;justify-items:stretch;text-align:center}.gcard>svg{width:150px;height:128px;margin:auto}.gcard h1{font-size:32px}.gcard form{display:grid;gap:10px;text-align:left}.gcard p{margin:auto}.gcard .btn{width:100%}#gateMsg{min-height:1.5em;font-weight:600}.gerr{color:light-dark(#b3182b,#ffb3b3)}.gor{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;font-size:14px;color:var(--mute)}.gor::before,.gor::after{content:"";height:1px;background:color-mix(in srgb,var(--ink) 18%,transparent)}#gDigits{font-size:26px;font-weight:700;letter-spacing:.3em;text-align:center}
+</style>
+<div id="gate"><div class="gcard"><svg viewBox="0 0 132 112" aria-hidden="true"><circle cx="66" cy="58" r="42" fill="#a688ff"/><circle cx="66" cy="58" r="42" fill="url(#gg)"/><path d="M39 52a28 28 0 0 1 17-20" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none"/><circle cx="108" cy="22" r="12" fill="#ffab1a"/><circle cx="106" cy="92" r="8" fill="#ff7b7b"/><circle cx="18" cy="24" r="6" fill="#4fd18b"/><defs><linearGradient id="gg" x2="1" y2="1"><stop stop-color="#dccfff"/><stop offset="1" stop-color="#8353ee"/></linearGradient></defs></svg>
+<div><h1>Feed Cleanser</h1><p>See who you follow, and keep the feed you want.</p></div>
+<div id="gIn" class="stack" hidden><button class="btn primary" id="gGoogle"><i class="ph-fill ph-google-logo" aria-hidden="true"></i>Continue with Google</button><div class="gor">or</div>
+<form id="gMail"><label for="gEmail">Email</label><input id="gEmail" type="email" autocomplete="email" required placeholder="you@example.com"><button class="btn" id="gSend" style="background:var(--card)">Email me a code</button></form>
+<form id="gCode" hidden><label for="gDigits">Code from the email</label><input id="gDigits" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required><button class="btn primary" id="gCheck">Sign in</button><button type="button" class="link" id="gBack" style="text-align:center">Use another email</button></form></div>
+<p id="gateLoad" class="mute">Opening…</p><p id="gateMsg" role="status"></p><button class="link" id="gLook" style="text-align:center" hidden>Look around first with sample accounts</button><p class="sm mute">Feed Cleanser never asks for your social media passwords. <a href="privacy.html">Privacy</a></p></div></div>
+<dialog id="dlg" aria-labelledby="dlgT"></dialog><div id="toast" role="status" hidden></div>
+<script defer src="vendor/supabase.js"></script><script defer src="config.js"></script><script defer src="platform.js"></script>
+</body></html>
