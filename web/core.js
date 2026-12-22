@@ -239,4 +239,13 @@ function planImport(acc, p, r, complete) {
   const copy = new Map(); for (const [id, a] of acc) if (a.p === p) copy.set(id, {...a});
   const {info} = applyImport(copy, p, r, complete, 0); return {...info, same: r.hasFol ? r.fol.size - info.added : 0};
 }
-if (typeof module !== 'undefined') module.exports = {PLATFORMS, TOPICS, START, DIRECTORY, EVIDENCE, applyDirectory, evidenceOf, confirmed, canBulk, addReading, readingOf, observed, planImport, judge, tally, cleanHandle, readText, readZip, mergeReads, applyImport, idOf, bucketOf};
+// Joins two sets of edits made from the same starting point, field by field. Where both changed the same field, this device wins.
+function merge3(base, mine, theirs) {
+  const j = JSON.stringify, plain = x => x && typeof x === 'object' && !Array.isArray(x);
+  if (j(mine) === j(base)) return theirs; if (j(theirs) === j(base) || !plain(mine) || !plain(theirs)) return mine;
+  const out = {}; for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])) { const v = merge3(plain(base) ? base[k] : undefined, mine[k], theirs[k]); if (v !== undefined) out[k] = v; }
+  return out;
+}
+const byId = b => Object.fromEntries((b?.rows || []).filter(a => a && typeof a.h === 'string').map(a => [idOf(a.p, a.h), a]));
+const mergeDoc = (base, mine, theirs) => mine?.rows ? {rows: Object.values(merge3(byId(base), byId(mine), byId(theirs)))} : merge3(base, mine, theirs);
+if (typeof module !== 'undefined') module.exports = {merge3, mergeDoc, PLATFORMS, TOPICS, START, DIRECTORY, EVIDENCE, applyDirectory, evidenceOf, confirmed, canBulk, addReading, readingOf, observed, planImport, judge, tally, cleanHandle, readText, readZip, mergeReads, applyImport, idOf, bucketOf};
