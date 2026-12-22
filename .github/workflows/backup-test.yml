@@ -1,0 +1,21 @@
+# Opens the newest backup in a throwaway database and prints row counts only. Run it by hand from the Actions tab.
+name: Test the newest backup
+on: workflow_dispatch
+permissions: {contents: read, actions: read}
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    services:
+      db: {image: 'postgres:17', env: {POSTGRES_PASSWORD: throwaway}, ports: ['5432:5432'], options: '--health-cmd pg_isready --health-interval 5s --health-retries 10'}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch, open and restore
+        env: {GH_TOKEN: '${{ github.token }}', PASS: '${{ secrets.BACKUP_PASSPHRASE }}', PGURL: 'postgresql://postgres:throwaway@localhost:5432/postgres'}
+        run: |
+          set -euo pipefail
+          run=$(gh run list --workflow backup.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          gh run download "$run" --dir got
+          gpg --batch --yes --decrypt --passphrase-fd 3 "$(find got -name '*.gpg')" 3<<<"$PASS" 2>/dev/null | gunzip > backup.sql
+          tests/restore-check.sh backup.sql
+      - if: always()
+        run: rm -rf got backup.sql

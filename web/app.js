@@ -5,19 +5,22 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0)
 const fmt = n => n == null ? 'Not set' : Number(n).toLocaleString();
 const day = t => new Date(t).toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'});
 const COLOR = {fits: '#22b35e', kept: '#7c5cff', off: '#ff5b5b', unsure: '#ffab1a', neutral: '#b4b8d0', person: '#3f82ff', unread: '#8d91ad', gone: '#b4b8d0'};
-const LABEL = {fits: 'Fits', kept: 'Kept by you', off: 'Doesn’t fit', unsure: 'Check yourself', neutral: 'Neither', person: 'People you know', unread: 'Not read yet', gone: 'Unfollowed'};
+const LABEL = {fits: 'Fits', kept: 'Kept by you', off: 'Off-topic', unsure: 'Needs review', neutral: 'Neutral', person: 'Personal', unread: 'Not read yet', gone: 'Unfollowed'};
 const plural = (n, a, b) => n + ' ' + (n === 1 ? a : b || a + 's');
 
-let acc = new Map(SAMPLE.map(a => [idOf(a.p, a.h), a])), demo = true;
+// Sample accounts are copied, so trying things out never changes the originals.
+let demoRows; const demoAcc = () => { demoRows = new Set(); return new Map(SAMPLE.map(a => { const c = {...a, t: [...a.t]}; demoRows.add(c); return [idOf(a.p, a.h), c]; })); };
+let acc = demoAcc(), demo = true;
 let taste = {w: {...START}, custom: []}, counts = {}, sugs = [];
-let ui = {view: 'mix', plat: 'all', step: 'decide', filter: 'off', q: '', topic: '', imp: 'ig', shown: 60, skip: []};
+let ui = {view: 'mix', plat: 'all', step: 'decide', filter: 'off', q: '', topic: '', imp: 'ig', shown: 60, skip: [], qskip: [], opened: ''};
 let look = {name: '', theme: 'auto'}, me = {};
 let points = [];
 let undo = null, pend = null, sample = null, limits = null, store = null, reading = null, loaded = false;
 
 const topicsAll = () => [...new Set([...TOPICS, ...taste.custom])];
 const following = (p = ui.plat) => [...acc.values()].filter(a => a.f && (p === 'all' || a.p === p));
-const J = a => judge(a, taste.w);
+const J = a => judge(a, taste.w, taste.rules), T = l => tally(l, taste.w, taste.rules), bulk = a => canBulk(a, taste.w, taste.rules);
+const where = (p = ui.plat) => p === 'all' ? '' : ' on ' + PLATFORMS[p].name;
 const nameOf = a => a.n || a.h;
 const av = (a, c) => `<span class="av" style="--c:${c || COLOR[J(a).v]}" aria-hidden="true">${esc([...nameOf(a).replace(/[^\p{L}\d]/gu, '')].slice(0, 2).join('') || '?')}</span>`;
 const tagHtml = a => (a.t || []).map(t => `<span class="tag ${taste.w[t] > 0 ? 'up' : taste.w[t] < 0 ? 'down' : ''}">${esc(t)}</span>`).join('');
@@ -28,7 +31,10 @@ const ico = (k, c) => `<span class="ico" style="--c:${c}"><svg viewBox="0 0 24 2
 const ART = {AI: ['sparkle', '#8353ee'], 'Data & analytics': ['chart-bar', '#2f7bff'], Technology: ['devices', '#12a5b8'], Programming: ['code', '#4b56d2'], Football: ['soccer-ball', '#1fa052'], 'Other sports': ['basketball', '#f07a1a'], Gaming: ['game-controller', '#7a48e0'], Books: ['book-open', '#c2571b'], Education: ['graduation-cap', '#2f6fd0'], Science: ['atom', '#0d9d8c'], Business: ['briefcase', '#8a5a34'], Money: ['coins', '#d99300'], News: ['newspaper', '#5a6478'], Politics: ['bank', '#6b6f9c'], Music: ['music-notes', '#e0348a'], 'Film & TV': ['film-slate', '#4a4660'], Anime: ['ghost', '#e0559f'], 'Comedy & memes': ['smiley', '#eda200'], 'Art & design': ['palette', '#d9468f'], Photography: ['camera', '#3a7f9e'], 'Fashion & beauty': ['dress', '#cf3aa6'], Food: ['fork-knife', '#ea6b20'], Fitness: ['barbell', '#e2592b'], Health: ['heartbeat', '#e23d57'], Travel: ['airplane-tilt', '#0aa0d6'], Nature: ['leaf', '#3a9d3f'], Faith: ['hands-praying', '#9a7436'], Motivation: ['flame', '#f2641d'], 'Shopping & promos': ['shopping-bag', '#189f74'], Gossip: ['chat-circle-dots', '#e0417a'], Drama: ['lightning', '#e69a00'], Clickbait: ['cursor-click', '#dd3b3b']};
 const art = t => { const [i, c] = ART[t] || ['hash', '#8353ee']; return `<span class="ico" style="--c:${c}"><i class="ph-fill ph-${i}" aria-hidden="true"></i></span>`; };
 const ring = (pc, inner, c = 'url(#rg)', w = 9) => `<div class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="rg" x1="1" x2="0" y2="1"><stop stop-color="#b79bff"/><stop offset="1" stop-color="#7a45ea"/></linearGradient></defs><circle cx="50" cy="50" r="44" fill="none" stroke="var(--track)" stroke-width="${w}"/>${pc > 0 ? `<circle cx="50" cy="50" r="44" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${100 - Math.min(100, pc)}" transform="rotate(-90 50 50)"/>` : ''}</svg><div>${inner}</div></div>`;
-const verdictHtml = (v, title, why) => `<div class="verdict" style="--c:${COLOR[v]}"><i></i><b>${title}</b><span>${esc(why)}</span></div>`;
+// A label that rests on the name alone never sounds certain.
+const titleOf = (a, v) => evidenceOf(a) === 'hint' ? {fits: 'Might fit', off: 'Might be off-topic'}[v] || LABEL[v] : LABEL[v];
+const proof = a => { const k = evidenceOf(a), [l, t] = EVIDENCE[k]; return a.k === 'person' && !a.m ? '' : `<p class="proof" data-ev="${k}"><b>${l}</b> ${t}</p>`; };
+const verdictHtml = (v, title, why, a) => `<div class="verdict" style="--c:${COLOR[v]}"><i></i><b>${title}</b><span>${esc(why)}</span></div>${a && v !== 'gone' ? proof(a) : ''}`;
 
 // ---------- Saving: private to each person who opens the app ----------
 const dirty = new Set(), lastSaved = {}; let saving = false, saveTimer;
@@ -59,21 +65,21 @@ function loadDocs(docs) {
     const s = JSON.stringify(b); if (lastSaved[k] === s) continue;
     lastSaved[k] = s; changed = true;
     const c = JSON.parse(s);
-    if (k === 'me') { taste = c.taste || taste; counts = c.counts || {}; sugs = c.sugs || []; points = c.points || []; if (Array.isArray(c.skip)) ui.skip = c.skip; if (c.look) { look = {...look, ...c.look}; applyLook(); } if (c.demo === false && demo) { demo = false; for (const [id, a] of acc) if (SAMPLE.includes(a)) acc.delete(id); } }
+    if (k === 'me') { taste = c.taste || taste; counts = c.counts || {}; sugs = c.sugs || []; points = c.points || []; if (Array.isArray(c.skip)) ui.skip = c.skip; if (c.look) { look = {...look, ...c.look}; applyLook(); } if (c.demo === false && demo) { demo = false; for (const [id, a] of acc) if (demoRows.has(a)) acc.delete(id); } }
   }
   for (const d of docs) if (/^a\d+$/.test(d.id) && !dirty.has(d.id) && !saving) {
     const n = +d.id.slice(1), rows = d.data()?.rows || [];
     if (rows.length && demo) { demo = false; acc = new Map(); }
     if (demo) continue;
     for (const id of [...acc.keys()]) if (bucketOf(id) === n) acc.delete(id);
-    for (const a of rows) if (a && PLATFORMS[a.p] && typeof a.h === 'string') acc.set(idOf(a.p, a.h), a);
+    for (const a of rows) if (a && PLATFORMS[a.p] && typeof a.h === 'string') { applyDirectory(a); acc.set(idOf(a.p, a.h), a); }
   }
   return changed;
 }
 
 // ---------- Restore points: automatic copies, newest three ----------
 const vault = i => store.doc('vault').collection('parts').doc(i), PART = 60000;
-const packed = () => ({app: 'feed-cleanser', v: 9, taste, counts, sugs, accounts: demo ? [] : [...acc.values()]});
+const packed = () => ({app: 'feed-cleanser', v: 10, taste, counts, sugs, accounts: demo ? [] : [...acc.values()]});
 async function keepPoint(why) {
   if (demo || !store || !loaded) return false;
   const text = JSON.stringify(packed()), at = Date.now(), n = Math.ceil(text.length / PART), p = {id: 'p' + at, at, why, n: acc.size, parts: n};
@@ -86,8 +92,8 @@ async function keepPoint(why) {
 }
 function applyBackup(b) {
   if (b?.app !== 'feed-cleanser' || !Array.isArray(b.accounts)) throw Error('bad');
-  taste = {w: b.taste?.w || {}, custom: b.taste?.custom || []}; counts = b.counts || {}; sugs = b.sugs || [];
-  const rows = b.accounts.filter(a => PLATFORMS[a?.p] && cleanHandle(a.h, a.p)); if (rows.length) { demo = false; acc = new Map(rows.map(a => [idOf(a.p, a.h), a])); }
+  taste = {w: b.taste?.w || {}, custom: b.taste?.custom || [], rules: b.taste?.rules || {}}; counts = b.counts || {}; sugs = b.sugs || [];
+  const rows = b.accounts.filter(a => PLATFORMS[a?.p] && cleanHandle(a.h, a.p)); if (rows.length) { demo = false; for (const a of rows) applyDirectory(a); acc = new Map(rows.map(a => [idOf(a.p, a.h), a])); }
   dials.order = null; touch('me', ...(demo ? [] : Array.from({length: BUCKETS}, (_, i) => 'a' + i)));
 }
 async function usePoint(id) {
@@ -107,11 +113,18 @@ function toast(text, back) {
   undo = back || null; $('toast').innerHTML = `<span>${esc(text)}</span>${back ? '<button data-act="undo">Undo</button>' : ''}`; $('toast').hidden = false;
   clearTimeout(toastT); toastT = setTimeout(() => $('toast').hidden = true, 7000);
 }
-function decide(ids, d, text) {
-  const was = ids.map(id => [id, acc.get(id)?.d, acc.get(id)?.ok]);
-  for (const id of ids) { const a = acc.get(id); if (a) { a.d = d; if (d === 'done') a.at2 = Date.now(); touchAcc(id); } }
-  toast(text, () => { for (const [id, x, ok] of was) { const a = acc.get(id); if (a) { a.d = x || ''; a.ok = ok || 0; touchAcc(id); } } });
+// Every change here is a note inside this app. Nothing is sent to a platform.
+function change(ids, edit, text) {
+  const was = ids.map(id => [id, acc.get(id)]).filter(x => x[1]).map(([id, a]) => [id, {d: a.d, ok: a.ok, pr: a.pr, at2: a.at2}]);
+  for (const [id] of was) { edit(acc.get(id)); touchAcc(id); }
+  toast(text, () => { for (const [id, x] of was) { const a = acc.get(id); if (a) { for (const k in x) x[k] === undefined ? delete a[k] : a[k] = x[k]; touchAcc(id); } } });
   render();
+}
+const decide = (ids, d, text) => change(ids, a => { a.d = d; if (d === 'done') a.at2 = Date.now(); }, text);
+// Protection beats every suggestion, and takes the account off the queue.
+function protect(id, on) {
+  const a = acc.get(id); if (!a) return;
+  change([id], a => { if (on) { a.pr = 1; if (a.d === 'queue') a.d = ''; } else delete a.pr; }, on ? `${nameOf(a)} is protected` : `${nameOf(a)} is no longer protected, and goes back to normal review`);
 }
 
 // ---------- Name and appearance ----------
@@ -148,24 +161,34 @@ const pickHtml = (items, on, act) => items.map(([k, l]) => `<button data-act="${
 const VIEWS = ['mix', 'clean', 'import', 'follow', 'topics'];
 const platItems = all => [...(all ? [['all', 'All']] : []), ...Object.entries(PLATFORMS).map(([k, p]) => [k, p.name])];
 function renderMix() {
-  const list = following(), n = tally(list, taste.w), hr = new Date().getHours();
+  const list = following(), n = T(list), hr = new Date().getHours();
   greet(hr);
   $('platPick').innerHTML = pickHtml(platItems(true), ui.plat, 'plat');
   let h, s;
   if (!n.total) { h = 'Nothing here yet'; s = 'Import your ' + (ui.plat === 'all' ? '' : PLATFORMS[ui.plat].name + ' ') + 'following list to see your mix.'; }
   else if (!n.enough) { h = `${fmt(n.read)} of ${fmt(n.total)} accounts read`; s = n.pool ? 'Your fit score appears once 60% have been read, so it never rests on guesses.' : 'These all look like people you know.'; }
-  else { h = `${n.score}% of your feed fits you.`; s = `Based on ${plural(n.read, 'account')} the AI has read${n.person ? `, leaving out ${n.person} you seem to know` : ''}.`; }
+  else { h = `${n.score}% of the accounts you follow${where()} fit you`; s = `${fmt(n.fits + n.kept)} of ${fmt(n.read)} accounts read${n.person ? `, leaving out ${n.person} personal` : ''}.`; }
   if (demo) s = 'Sample accounts, all invented, so you can try everything first.';
   $('headline').textContent = h; $('subline').textContent = s;
-  const mine = list.filter(a => a.d === 'keep' || a.d === 'queue' || a.d === 'done').length, pc = list.length ? mine * 100 / list.length : 0;
+  const mine = list.filter(a => a.pr || a.d === 'keep' || a.d === 'queue' || a.d === 'done').length, pc = list.length ? mine * 100 / list.length : 0;
   $('sorted').textContent = fmt(mine); $('sortedOf').textContent = `of ${fmt(list.length)} accounts`; $('sortedBar').innerHTML = `<i style="width:${pc}%"></i>`;
-  $('goClean').textContent = n.off - n.queueOff > 0 ? `Review ${n.off - n.queueOff} misfits` : 'Sort my accounts'; $('goClean').disabled = !n.total;
-  const row = (k, ic, label) => `<button class="line" data-act="see" data-k="${k}">${ico(ic, COLOR[k])}<span><span class="mute sm">${label}</span><br><b>${fmt(k === 'fits' ? n.fits + n.kept : n[k])}</b> <span class="mute sm">of ${fmt(n.total)}</span><span class="meter" style="display:block;--c:${COLOR[k]}"><i style="width:${n.total ? (k === 'fits' ? n.fits + n.kept : n[k]) * 100 / n.total : 0}%"></i></span></span></button>`;
-  $('summary').innerHTML = ring(n.enough ? n.score : 0, n.enough ? `<b>${n.score}%</b><span>fits you</span>` : '<b>?</b><span>no score yet</span>') + `<div>${row('fits', 'fits', 'Fits')}${row('off', 'off', 'Doesn’t fit')}${row('unsure', 'unsure', 'Check yourself')}</div>`;
-  $('goal').hidden = !n.enough || !n.off;
-  $('goal').innerHTML = `<div class="stack" style="gap:8px"><h3>Reach ${n.after}%</h3><p class="mute">Unfollow the ${n.off === 1 ? 'one that doesn’t' : n.off + ' that don’t'} fit. You’re at ${n.score}% now.</p><div class="meter" role="img" aria-label="${n.score}% now, ${n.after}% possible"><i style="width:${n.after ? n.score * 100 / n.after : 0}%"></i></div></div><svg viewBox="0 0 84 84" aria-hidden="true"><path d="M18 18H8c0 16 6 24 18 25M66 18h10c0 16-6 24-18 25" stroke="#e58a00" stroke-width="6" fill="none"/><path d="M20 10h44v18c0 18-9 27-22 27S20 46 20 28z" fill="#ffc02e"/><path d="M48 10h16v18c0 18-9 27-22 27 8-6 11-18 6-45z" fill="#ff9d0a"/><path d="M37 54h10v10H37z" fill="#e58a00"/><rect x="25" y="63" width="34" height="13" rx="4" fill="#7a4a1c"/><circle cx="38" cy="29" r="8" fill="#fff1c4"/></svg>`;
+  $('goClean').textContent = n.off - n.queueOff > 0 ? `Review ${n.off - n.queueOff} off-topic` : 'Review my accounts'; $('goClean').disabled = !n.total;
+  const share = k => k === 'fits' ? n.fits : n[k];
+  const row = (k, ic, label) => `<button class="line" data-act="see" data-k="${k}">${ico(ic, COLOR[k])}<span><span class="mute sm">${label}</span><br><b>${fmt(share(k))}</b> <span class="mute sm">of ${fmt(n.total)}</span><span class="meter" style="display:block;--c:${COLOR[k]}"><i style="width:${n.total ? share(k) * 100 / n.total : 0}%"></i></span></span></button>`;
+  $('summary').innerHTML = ring(n.enough ? n.score : 0, n.enough ? `<b>${n.score}%</b><span>fits you</span>` : '<b>?</b><span>no score yet</span>') + `<div>${row('fits', 'fits', 'Fits')}${row('off', 'off', 'Off-topic')}${row('unsure', 'unsure', 'Needs review')}</div>`;
+  $('whyBody').innerHTML = scoreHtml(n);
+  $('goal').hidden = !n.goal;
+  $('goal').innerHTML = `<div class="stack" style="gap:8px"><h3>Could reach ${n.after}%</h3><p class="mute">Only if ${n.off === 1 ? 'the 1 off-topic account leaves' : `all ${n.off} off-topic accounts leave`}. This is a projection. You’re at ${n.score}% now.</p><div class="meter" role="img" aria-label="${n.score}% now, ${n.after}% projected"><i style="width:${n.after ? n.score * 100 / n.after : 0}%"></i></div></div><svg viewBox="0 0 84 84" aria-hidden="true"><path d="M18 18H8c0 16 6 24 18 25M66 18h10c0 16-6 24-18 25" stroke="#e58a00" stroke-width="6" fill="none"/><path d="M20 10h44v18c0 18-9 27-22 27S20 46 20 28z" fill="#ffc02e"/><path d="M48 10h16v18c0 18-9 27-22 27 8-6 11-18 6-45z" fill="#ff9d0a"/><path d="M37 54h10v10H37z" fill="#e58a00"/><rect x="25" y="63" width="34" height="13" rx="4" fill="#7a4a1c"/><circle cx="38" cy="29" r="8" fill="#fff1c4"/></svg>`;
   steps(); foam(list.filter(a => a.d !== 'done')); plats(); people(list);
   $('keys').innerHTML = ['fits', 'kept', 'off', 'unsure', 'neutral', 'person', 'unread'].filter(k => n[k]).map(k => `<button data-act="see" data-k="${k}"><i style="background:${COLOR[k]}"></i><span>${LABEL[k]}</span><b>${fmt(n[k])}</b></button>`).join('');
+}
+// Shows the sum behind the score. The groups never overlap, so they add up to every account.
+function scoreHtml(n) {
+  const line = (k, l = LABEL[k]) => `<div class="calc"><i style="background:${COLOR[k]}"></i><span>${l}</span><b>${fmt(n[k])}</b></div>`, sum = (l, v) => `<div class="calc sum1"><i></i><span>${l}</span><b>${fmt(v)}</b></div>`;
+  return `<p>The score describes the accounts you follow${where()}, not what the platform chooses to show you.</p>
+  <div><b>Counted in the score</b>${line('fits')}${line('kept')}${line('off')}${line('unsure')}${line('neutral')}${line('unread')}${sum('Eligible', n.pool)}</div>
+  <div><b>Left out</b>${line('person', 'Personal accounts')}${line('gone', 'Marked as unfollowed')}${sum('All accounts', n.all)}</div>
+  <p>${n.enough ? `<b>${fmt(n.fits)} fit + ${fmt(n.kept)} kept = ${fmt(n.fits + n.kept)} of ${fmt(n.read)}</b> classified accounts, which is ${n.score}%.` : n.pool ? `${fmt(n.read)} of ${fmt(n.pool)} eligible accounts are classified. The score appears at 60%.` : 'There are no eligible accounts to score yet.'}</p>${n.hints ? `<p class="mute sm">${plural(n.hints, 'of these accounts rests', 'of these accounts rest')} on a name hint only, so treat the score as a rough guide.</p>` : ''}`;
 }
 const whoTodo = l => l.filter(a => a.c && a.k !== 'person' && a.g == null && a.d !== 'done');
 function people(list) {
@@ -182,13 +205,13 @@ function people(list) {
   $('peopleAct').innerHTML = todo ? (sample ? `<button class="btn" data-act="readwho">Work out ${plural(todo, 'account')}</button>` : `<p class="mute sm">${plural(todo, 'account')} not worked out yet. Sign in to fill these in.</p>`) : '';
 }
 function steps() {
-  const l = following('all'), n = tally(l, taste.w), g = groups(), set = Object.keys(taste.w).length, off = n.off - n.queueOff, handled = g.queue.length + g.done.length + g.kept.length, did = sugs.filter(s => s.s === 'yes').length;
+  const l = following(), n = T(l), g = groups(), set = Object.keys(taste.w).length, off = n.off - n.queueOff, handled = g.queue.length + g.done.length + g.kept.length, did = sugs.filter(s => s.s === 'yes').length;
   const rows = [
-    ['#import', 'up', '#3f82ff', 'Import your lists', demo ? 'Add your real accounts' : `${plural(n.total, 'account')} added`, demo ? 0 : 100],
+    ['#import', 'up', '#3f82ff', 'Import your lists', demo ? 'Add your real accounts' : `${plural(l.length, 'account')} added${where()}`, demo ? 0 : 100],
     [demo ? '#import' : 'read', 'read', '#7c5cff', 'Read your accounts', demo ? 'After you import' : n.unread ? `${fmt(n.unread)} still to read` : 'All read', demo ? 0 : n.pool ? n.read * 100 / n.pool : 100],
     ['#topics', 'dial', '#ffab1a', 'Choose your topics', set ? `${plural(set, 'topic')} set to more or less` : 'Tell it what you like', set ? 100 : 0],
-    ['#clean', 'unsure', '#f0468a', 'Sort the misfits', off ? `${off} waiting for you` : 'Nothing waiting', off ? handled * 100 / (handled + off) : 100],
-    ['queue', 'off', '#ff5b5b', 'Unfollow on each app', g.queue.length ? `${g.queue.length} on your list` : g.done.length ? `${g.done.length} ticked off` : 'Your list is empty', g.queue.length + g.done.length ? g.done.length * 100 / (g.queue.length + g.done.length) : 0],
+    ['#clean', 'unsure', '#f0468a', 'Review off-topic accounts', off ? `${off} waiting for you` : 'Nothing waiting', off ? handled * 100 / (handled + off) : 100],
+    ['queue', 'off', '#ff5b5b', 'Unfollow on each app', g.queue.length ? `${g.queue.length} in your queue` : g.done.length ? `${g.done.length} marked as unfollowed` : 'Your queue is empty', g.queue.length + g.done.length ? g.done.length * 100 / (g.queue.length + g.done.length) : 0],
     ['#follow', 'add', '#22b35e', 'Fill the gaps', did ? `${plural(did, 'new account')} followed` : 'Find accounts you’ll like', null]];
   $('steps').innerHTML = rows.map(([to, ic, c, t, d, p]) => { const end = p == null ? '<span style="font-size:22px;color:var(--violink);padding-right:16px" aria-hidden="true">›</span>' : p >= 100 ? ring(100, `<svg viewBox="0 0 24 24" style="inset:26%;width:48%;height:48%" fill="none" stroke="#22b35e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Done"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`, '#22b35e', 7) : ring(p, `<b>${Math.floor(p)}%</b>`, c, 7); const inner = `${ico(ic, c)}<div><b>${t}</b><span>${d}</span></div>${end}`; return to[0] === '#' ? `<a class="step" href="${to}">${inner}</a>` : `<button class="step" data-act="${to === 'read' ? 'read' : 'openqueue'}">${inner}</button>`; }).join('');
 }
@@ -232,8 +255,8 @@ function foam(list) {
       svg.setAttribute('viewBox', `0 ${Math.max(0, y0 - 4)} ${W} ${Math.min(W + 14, y1 + 6) - Math.max(0, y0 - 4)}`); svg.innerHTML = bubbles + dots + labels;
     }
   }
-  const n = tally(list, taste.w);
-  svg.setAttribute('aria-label', `Bubble chart of ${n.total} accounts by topic: ${n.fits + n.kept} fit, ${n.off} do not, ${n.unsure} need checking.`);
+  const n = T(list);
+  svg.setAttribute('aria-label', `Bubble chart of ${n.total} accounts by topic: ${n.fits} fit, ${n.kept} kept, ${n.off} off-topic, ${n.unsure} need review.`);
   $('foamNote').textContent = !list.length ? '' : (unit > 1 ? `Each dot stands for about ${unit} accounts.` : 'Each dot is one account. Tap one to see why.');
 }
 function dials(list) {
@@ -249,67 +272,86 @@ function dials(list) {
 const PC = {ig: '#e0348a', tt: '#0f9f9a', x: 'var(--ink)', th: 'var(--ink)'};
 function plats() {
   $('plats').innerHTML = Object.entries(PLATFORMS).map(([k, p]) => {
-    const l = following(k).filter(a => a.d !== 'done'), n = tally(l, taste.w), back = l.filter(a => a.b).length, c = counts[k], last = c?.at(-1), prev = c?.at(-2), t = {};
-    const diff = last?.fans != null && prev?.fans != null && last.fans !== prev.fans ? ` (${last.fans > prev.fans ? '+' : ''}${fmt(last.fans - prev.fans)})` : '';
+    const all = following(k), l = all.filter(a => a.d !== 'done'), n = T(l), back = l.filter(a => a.b).length, t = {}, seenAt = r => r ? `<span class="mute xs">${esc(r.src)}, ${day(r.at)}</span>` : '';
+    const fol = readingOf(counts[k], 'fol'), fans = readingOf(counts[k], 'fans'), hist = observed(counts[k], 'fans'), was = hist.at(-2)?.fans, gap = fans && was != null ? fans.n - was : 0, diff = gap ? ` (${gap > 0 ? '+' : ''}${fmt(gap)})` : '';
     for (const a of l) if (a.t?.[0]) t[a.t[0]] = (t[a.t[0]] || 0) + 1;
     const top = Object.entries(t).sort((a, b) => b[1] - a[1]).slice(0, 7), m = top[0]?.[1] || 1;
     return `<button class="box plat" data-act="counts" data-k="${k}"><span class="row" style="flex-wrap:nowrap"><span class="ico" style="--c:${PC[k]}"><i class="ph-fill ph-${{ig: 'instagram', tt: 'tiktok', x: 'x', th: 'threads'}[k]}-logo" aria-hidden="true"></i></span><b>${p.name}</b></span>
-    <span><span class="n">${fmt(last?.fol ?? n.total)}</span> <span class="mute sm">following</span><br><span class="sm">${last?.fans != null ? `<b>${fmt(last.fans)}</b> followers${diff}` : 'Followers not set'}</span></span>
+    <span class="read">${fol ? `<span><b class="n">${fmt(fol.n)}</b> following</span>${seenAt(fol)}` : '<span>Following not set</span>'}</span><span class="read">${fans ? `<span><b>${fmt(fans.n)}</b> followers${diff}</span>${seenAt(fans)}` : '<span>Followers not set</span>'}</span>
     <span class="bars" role="img" aria-label="Top topics: ${esc(top.map(x => x.join(' ')).join(', ') || 'none yet')}">${top.map(([x, v]) => `<i title="${esc(x)}: ${v}" style="height:${v * 100 / m}%;--c:${taste.w[x] > 0 ? COLOR.fits : taste.w[x] < 0 ? COLOR.off : COLOR.neutral}"></i>`).join('')}</span>
-    <span class="mute sm">${n.total ? `${n.off} misfits, ${back} follow${back === 1 ? 's' : ''} you` : 'No list yet'}<br>${last ? `${last.src}, ${day(last.at)}` : 'No reading saved'}</span></button>`;
+    <span class="mute sm">${all.length ? `${fmt(all.length)} in your list: ${n.off} off-topic, ${back} follow${back === 1 ? 's' : ''} you` : 'No list yet'}</span></button>`;
   }).join('');
 }
 
 // ---------- Clean ----------
 const rank = {off: 0, unsure: 1, neutral: 2, unread: 3, fits: 4, person: 5, kept: 6, gone: 7};
-const groups = () => {
-  const l = following('all');
-  return {decide: l.filter(a => !['keep', 'queue', 'done'].includes(a.d)), queue: l.filter(a => a.d === 'queue'), done: [...acc.values()].filter(a => a.d === 'done'), kept: l.filter(a => a.d === 'keep')};
+// Everything on the Clean page comes from these, after the platform filter: headings, tabs, counts, search, queue and bulk actions.
+const groups = (p = ui.plat) => {
+  const l = following(p);
+  return {decide: l.filter(a => !a.pr && !['keep', 'queue', 'done'].includes(a.d)), queue: l.filter(a => a.d === 'queue'), done: [...acc.values()].filter(a => a.d === 'done' && (p === 'all' || a.p === p)), kept: l.filter(a => a.pr || a.d === 'keep')};
 };
-function deck(g) {
-  const l = g.decide.map(a => [a, J(a).v]).filter(([a, v]) => (ui.filter === 'all' || v === ui.filter) && (ui.plat === 'all' || a.p === ui.plat) && (!ui.topic || groupOf(a) === ui.topic || a.t?.includes(ui.topic)) && (!ui.q || (a.h + ' ' + (a.n || '') + ' ' + (a.t || []).join(' ')).toLowerCase().includes(ui.q)));
-  const later = id => ui.skip.indexOf(id);
-  return l.sort((x, y) => later(idOf(x[0].p, x[0].h)) - later(idOf(y[0].p, y[0].h)) || rank[x[1]] - rank[y[1]] || (y[0].c || 0) - (x[0].c || 0)).map(x => x[0]);
+const matching = g => g.decide.filter(a => (!ui.topic || groupOf(a) === ui.topic || a.t?.includes(ui.topic)) && (!ui.q || (a.h + ' ' + (a.n || '') + ' ' + (a.t || []).join(' ')).toLowerCase().includes(ui.q)));
+function deck(l) {
+  const later = id => ui.skip.indexOf(id), rows = l.map(a => [a, J(a).v]).filter(([, v]) => ui.filter === 'all' || v === ui.filter);
+  return rows.sort((x, y) => later(idOf(x[0].p, x[0].h)) - later(idOf(y[0].p, y[0].h)) || rank[x[1]] - rank[y[1]] || (y[0].c || 0) - (x[0].c || 0)).map(x => x[0]);
 }
+const HEAD = {all: n => plural(n, 'account') + ' to review', off: n => plural(n, 'off-topic account'), unsure: n => n + (n === 1 ? ' account needs review' : ' accounts need review'), neutral: n => plural(n, 'neutral account'), unread: n => plural(n, 'account') + ' not read yet', fits: n => n + (n === 1 ? ' account fits' : ' accounts fit'), person: n => plural(n, 'personal account')};
+const platPills = () => `<div class="pick track" id="cleanPlat" role="group" aria-label="Platform">${pickHtml(platItems(true), ui.plat, 'plat')}</div>`;
 function renderClean() {
   const g = groups();
-  $('cleanPick').innerHTML = pickHtml([['decide', `Sort (${g.decide.length})`], ['queue', `To unfollow (${g.queue.length})`], ['kept', `Kept (${g.kept.length})`]], ui.step, 'step');
+  $('cleanPick').innerHTML = pickHtml([['decide', `Sort (${g.decide.length})`], ['queue', `Queue (${g.queue.length})`], ['kept', `Kept (${g.kept.length})`]], ui.step, 'step');
   if (ui.step === 'decide') {
-    const l = deck(g), a = l[0], off = l.filter(x => J(x).v === 'off');
-    const n = tally(following('all'), taste.w);
-    $('cleanHead').textContent = ui.filter === 'off' && l.length ? `${plural(l.length, 'account')} you could drop` : 'Sort your accounts';
-    const f = [['off', `Doesn’t fit (${n.off - g.queue.filter(x => J(x).v === 'off').length})`], ...['unsure', 'neutral', 'unread', 'fits', 'person'].filter(k => n[k]).map(k => [k, `${LABEL[k]} (${n[k]})`]), ['all', 'Everything']];
-    const tools = `<div class="pick" role="group" aria-label="Show">${pickHtml(f, ui.filter, 'filter')}</div><div class="pick track" id="cleanPlat" role="group" aria-label="Platform">${pickHtml(platItems(true), ui.plat, 'plat')}</div>${ui.topic ? `<div><button class="btn small" data-act="cleartopic">Only ${esc(ui.topic)}. Show all topics</button></div>` : ''}`;
-    $('cleanTools').innerHTML = tools; $('cleanGrid').className = 'two';
-    if (!a) $('cleanTop').innerHTML = `<div class="box stack" style="padding:24px"><h2>${ui.filter === 'off' ? 'Nothing left to drop here' : 'Nothing in this group'}</h2><p>${ui.filter === 'off' ? 'Every account in view fits, or needs your own eye. Try “Check yourself” next.' : 'Pick another group to keep going.'}</p><div class="row">${g.queue.length ? `<button class="btn primary" data-act="step" data-k="queue">Open unfollow list (${g.queue.length})</button>` : ''}<a class="btn" href="#follow">Find accounts to follow</a></div></div>`;
+    const m = matching(g), n = T(m), l = deck(m), a = l[0], all = m.filter(bulk), hints = n.off - all.length;
+    $('cleanHead').textContent = HEAD[ui.filter](l.length) + where();
+    const f = [['off', `${LABEL.off} (${n.off})`], ...['unsure', 'neutral', 'unread', 'fits', 'person'].filter(k => n[k] || k === ui.filter).map(k => [k, `${LABEL[k]} (${n[k]})`]), ['all', `All (${m.length})`]];
+    $('cleanTools').innerHTML = `${platPills()}<div class="pick" role="group" aria-label="Show">${pickHtml(f, ui.filter, 'filter')}</div>${ui.topic ? `<div><button class="btn small" data-act="cleartopic">Only ${esc(ui.topic)}. Show all topics</button></div>` : ''}`; $('cleanGrid').className = 'two';
+    if (!a) $('cleanTop').innerHTML = `<div class="box stack" style="padding:24px"><h2>${ui.filter === 'off' ? 'No off-topic accounts here' : 'Nothing in this group'}</h2><p>${ui.filter === 'off' && n.unsure ? `${HEAD.unsure(n.unsure)}${where()}.` : 'Pick another group or platform to keep going.'}</p><div class="row">${ui.filter === 'off' && n.unsure ? '<button class="btn" data-act="filter" data-k="unsure">See what needs review</button>' : ''}${g.queue.length ? `<button class="btn primary" data-act="step" data-k="queue">Open your queue (${g.queue.length})</button>` : ''}</div></div>`;
     else {
-      const j = J(a), id = idOf(a.p, a.h), T = {off: 'Suggest unfollowing', fits: 'Suggest keeping', unsure: 'You decide', neutral: 'You decide', unread: 'Not read yet', person: 'Keep, someone you know'};
+      const j = J(a), id = idOf(a.p, a.h);
       $('cleanTop').innerHTML = `<div class="stack"><article class="box swipe" id="card" data-id="${esc(id)}"><div class="who">${av(a)}<div><h2>${esc(nameOf(a))}</h2><p class="mute">@${esc(a.h)} on ${PLATFORMS[a.p].name}${a.b ? '. Follows you' : ''}</p></div></div>
-      ${a.y ? `<p>${esc(a.y)}</p>` : ''}${a.t?.length ? `<div class="tags">${tagHtml(a)}</div>` : ''}${verdictHtml(j.v, T[j.v], j.why + (a.c === 2 ? ' the AI is fairly sure, not certain.' : ''))}
-      <div class="acts"><button class="btn bad" data-act="drop">Unfollow</button><button class="btn good" data-act="keep">Keep</button></div>
-      <div class="spread"><span class="row">${openLink(a, 'Open profile', 'link')}<button class="link" data-act="open" data-id="${esc(id)}">Change topics</button></span><button class="link" data-act="later">Later</button></div></article>
-      ${off.length > 1 ? `<button class="btn primary" data-act="alloff">Add all ${off.length} misfits to my unfollow list</button>` : ''}<p class="mute sm" style="text-align:center;justify-self:center">Swipe left to unfollow, right to keep. Arrow keys work too.</p></div>`;
+      ${a.y ? `<p>${esc(a.y)}</p>` : ''}${a.t?.length ? `<div class="tags">${tagHtml(a)}</div>` : ''}${verdictHtml(j.v, titleOf(a, j.v), j.why, a)}
+      <div class="acts"><button class="btn bad" data-act="drop">Queue unfollow</button><button class="btn good" data-act="keep">Keep</button></div>
+      <div class="acts3"><button class="btn small" data-act="skip">Skip</button><button class="btn small" data-act="protect">Protect</button><button class="btn small" data-act="open" data-id="${esc(id)}">Correct topic</button></div>
+      <div style="text-align:center">${openLink(a, 'Open profile', 'link')}</div></article>
+      <p class="mute sm" style="text-align:center;justify-self:center">Swipe left to queue unfollow, or right to keep.<span class="keysOnly"> Or press ←, → and S to skip.</span> Nothing changes on ${PLATFORMS[a.p].name} until you unfollow there.</p>
+      ${ui.filter === 'off' && all.length > 1 ? `<button class="btn primary" data-act="alloff">Queue all ${all.length} off-topic${where()}</button>` : ''}${ui.filter === 'off' && hints ? `<p class="mute sm">${hints === 1 ? '1 account rests' : hints + ' accounts rest'} on a name hint only, so review ${hints === 1 ? 'it' : 'those'} one by one.</p>` : ''}</div>`;
       swipe();
     }
     if (!$('q')) $('cleanList').innerHTML = `<div class="spread"><h2>Up next</h2><div style="flex:1 1 200px;max-width:340px"><label for="q" hidden>Search accounts</label><input id="q" type="search" placeholder="Search name, username or topic" aria-label="Search accounts" value="${esc(ui.q)}"></div></div><div class="box list" id="rows"></div><div id="more"></div>`;
-    const rest = l.slice(1); $('rows').innerHTML = rest.slice(0, ui.shown).map(x => rowHtml(x, `<button class="btn small bad" data-act="dropone">Unfollow</button>`)).join('') || `<p class="mute">${ui.q && !a ? 'No account matches that search.' : 'No more in this group.'}</p>`;
+    const rest = l.slice(1); $('rows').innerHTML = rest.slice(0, ui.shown).map(x => rowHtml(x, `<button class="btn small bad" data-act="dropone" aria-label="Queue unfollow for ${esc(nameOf(x))}">Queue</button>`)).join('') || `<p class="mute">${ui.q && !a ? 'No account matches that search.' : 'No more in this group.'}</p>`;
     $('more').innerHTML = rest.length > ui.shown ? `<button class="btn" data-act="more">Show ${Math.min(60, rest.length - ui.shown)} more</button>` : '';
   } else if (ui.step === 'queue') {
-    $('cleanTools').innerHTML = ''; $('cleanGrid').className = 'stack';
-    const all = g.queue.length + g.done.length, ok = g.done.filter(a => a.ok).length;
-    $('cleanHead').textContent = g.queue.length ? `${g.queue.length} to unfollow` : 'Unfollow list';
-    $('cleanTop').innerHTML = `<div class="box stack"><p>Platforms do not let apps unfollow for you. Open each profile, unfollow there, then come back and tick it off.</p>${all ? `<div class="meter" role="img" aria-label="${g.done.length} of ${all} done"><i style="width:${g.done.length * 100 / all}%"></i></div><p class="mute">${g.done.length} of ${all} ticked off. ${ok ? ok + ' confirmed by your latest import.' : 'Your next full import confirms them.'}</p>` : ''}${g.queue.length ? '<div class="row"><button class="btn primary" data-act="csv">Download as a file</button><button class="btn ghost" data-act="copy">Copy usernames</button></div>' : ''}</div>`;
-    $('cleanList').innerHTML = (g.queue.length ? `<div class="box list">${g.queue.map(a => rowHtml(a, `<span class="row">${openLink(a)}<button class="btn small good" data-act="done">Done</button><button class="btn small" data-act="back">Remove</button></span>`, 1)).join('')}</div>` : `<div class="box empty"><h2>Your list is empty</h2><p>Accounts you choose to unfollow collect here.</p><button class="btn primary" data-act="step" data-k="decide">Sort accounts</button></div>`)
-      + (g.done.length ? `<h3 style="margin-top:20px">Ticked off</h3><div class="box list">${g.done.slice(0, 200).map(a => rowHtml(a, `<span class="row"><span class="mute" style="font-size:14px">${a.ok ? 'Confirmed by import' : 'Marked by you'}</span><button class="btn small" data-act="back">Undo</button></span>`, 1)).join('')}</div>` : '');
+    $('cleanTools').innerHTML = platPills(); $('cleanGrid').className = 'stack';
+    const later = a => ui.qskip.indexOf(idOf(a.p, a.h)), q = g.queue.slice().sort((a, b) => later(a) - later(b)), a = q[0], id = a && idOf(a.p, a.h), all = q.length + g.done.length, ok = g.done.filter(a => a.ok).length;
+    $('cleanHead').textContent = q.length ? `${plural(q.length, 'account')} to unfollow${where()}` : 'Unfollow queue' + where();
+    const open = a && (demo ? '<button class="btn primary" data-act="opened">Open next</button>' : `<a class="btn primary" data-act="opened" target="_blank" rel="noopener noreferrer" href="${esc(PLATFORMS[a.p].url(encodeURIComponent(a.h)))}">Open next</a>`);
+    $('cleanTop').innerHTML = `<div class="box stack"><p>Feed Cleanser cannot unfollow for you. Open a profile, unfollow there, then mark it here.</p>${all ? `<div class="meter" role="img" aria-label="${g.done.length} of ${all} marked as unfollowed"><i style="width:${g.done.length * 100 / all}%"></i></div><p class="mute">${g.done.length} of ${all} marked as unfollowed. ${ok ? ok + ' confirmed by your latest import.' : 'Your next full import confirms them.'}</p>` : ''}</div>
+    ${a ? `<div class="box stack" id="next" data-id="${esc(id)}" style="margin-top:14px"><div class="who">${av(a)}<div><h2>${esc(nameOf(a))}</h2><p class="mute">@${esc(a.h)} on ${PLATFORMS[a.p].name}</p></div></div>${ui.opened === id ? `<p><b>Did you unfollow this account on ${PLATFORMS[a.p].name}?</b>${demo ? ' This one is invented, so no profile opened.' : ''}</p><div class="row"><button class="btn good" data-act="done">Yes, mark as unfollowed</button><button class="btn" data-act="qskip">Not now</button></div>` : `<div class="row">${open}<button class="btn" data-act="qskip">Skip</button><button class="btn ghost" data-act="back">Take off queue</button></div>`}</div>` : ''}`;
+    $('cleanList').innerHTML = (q.length ? `<div class="spread"><h2>Your queue</h2><span class="row"><button class="btn small" data-act="csv">Download as a file</button><button class="btn small" data-act="copy">Copy usernames</button></span></div><div class="box list">${q.map(a => rowHtml(a, `<span class="row">${openLink(a)}<button class="btn small good" data-act="done">Mark as unfollowed</button><button class="btn small" data-act="back">Take off</button></span>`, 1)).join('')}</div>` : `<div class="box empty"><h2>Your queue is empty</h2><p>Accounts you choose to unfollow collect here.</p><button class="btn primary" data-act="step" data-k="decide">Review accounts</button></div>`)
+      + (g.done.length ? `<h3 style="margin-top:20px">Marked as unfollowed</h3><p class="mute sm">Undo puts an account back in this queue. It does not follow anyone again on the platform.</p><div class="box list">${g.done.slice(0, 200).map(a => rowHtml(a, `<span class="row"><span class="mute" style="font-size:14px">${a.ok ? 'Confirmed by import' : 'Marked by you'}</span><button class="btn small" data-act="back">Undo</button></span>`, 1)).join('')}</div>` : '');
   } else {
-    $('cleanTools').innerHTML = ''; $('cleanGrid').className = 'stack';
-    $('cleanHead').textContent = `${plural(g.kept.length, 'account')} kept`; $('cleanTop').innerHTML = '<p>These stay, whatever your topics say.</p>';
-    $('cleanList').innerHTML = g.kept.length ? `<div class="box list">${g.kept.map(a => rowHtml(a, '<button class="btn small" data-act="back">Sort again</button>')).join('')}</div>` : '<div class="box empty"><h2>Nothing kept by hand yet</h2><p>Press Keep on a card and the account is protected here.</p></div>';
+    const n = following().filter(a => a.b).length, on = !!taste.rules?.back;
+    $('cleanTools').innerHTML = platPills(); $('cleanGrid').className = 'stack';
+    $('cleanHead').textContent = `${plural(g.kept.length, 'account')} kept${where()}`;
+    $('cleanTop').innerHTML = `<div class="box stack"><h2>Always protected</h2><p>Protected accounts stay off every unfollow list, whatever your topics say. People you know are always protected.</p><button class="rule" role="switch" aria-checked="${on}" data-act="ruleback"><span><b>Also protect accounts that follow me back</b><span class="mute sm">${plural(n, 'account')}${where()}. They are treated as personal and left out of the score.</span></span><i aria-hidden="true"></i></button></div>`;
+    $('cleanList').innerHTML = g.kept.length ? `<div class="box list">${g.kept.map(a => rowHtml(a, a.pr ? '<span class="row"><span class="mute sm">Protected</span><button class="btn small" data-act="protect">Remove protection</button></span>' : '<span class="row"><button class="btn small" data-act="protect">Protect</button><button class="btn small" data-act="back">Review again</button></span>', 1)).join('')}</div>` : '<div class="box empty"><h2>Nothing kept by hand yet</h2><p>Press Keep or Protect on an account and it appears here.</p></div>';
   }
+  beads(); // The page was redrawn, so put the sliding highlights back.
+}
+// Switching the rule on also clears matching accounts from the queue. Queueing one by hand afterwards still works.
+function ruleBack() {
+  const was = !!taste.rules?.back, set = v => { taste.rules = {...taste.rules, back: v}; touch('me'); };
+  const ids = was ? [] : [...acc.values()].filter(a => a.f && a.b && a.d === 'queue').map(a => idOf(a.p, a.h));
+  set(!was); change(ids, a => { a.d = ''; }, was ? 'Rule switched off' : 'Accounts that follow you back are protected' + (ids.length ? `, and ${ids.length} left your queue` : ''));
+  const back = undo; undo = () => { set(was); back?.(); };
 }
 const rowHtml = (a, act, wide) => `<div class="item ${wide ? 'wide' : ''}" data-id="${esc(idOf(a.p, a.h))}">${av(a)}<button class="name" data-act="open" data-id="${esc(idOf(a.p, a.h))}"><b>${esc(nameOf(a))}</b><span>@${esc(a.h)}, ${PLATFORMS[a.p].name}${a.t?.length ? '. ' + esc(a.t.join(', ')) : ''}</span></button>${act}</div>`;
 const current = () => $('card')?.dataset.id;
-function drop(id) { if (id) decide([id], 'queue', `${nameOf(acc.get(id))} added to your unfollow list`); }
+function drop(id) {
+  const a = acc.get(id); if (!a) return;
+  if (a.pr) return toast(`${nameOf(a)} is protected. Remove the protection first.`);
+  decide([id], 'queue', `${nameOf(a)} added to your queue. You still follow them on ${PLATFORMS[a.p].name}.`);
+}
 function keep(id) { if (id) decide([id], 'keep', `${nameOf(acc.get(id))} kept`); }
 function swipe() {
   const c = $('card'); let x0 = null, dx = 0;
@@ -345,10 +387,16 @@ function preview(msg, busy) {
   if (!pend) { el.innerHTML = ''; return; }
   const {r, p, c} = pend, have = following(p).length && !demo;
   el.innerHTML = `<div class="box stack"><h2>${r.hasFol || r.hasFans ? 'Found your ' + PLATFORMS[p].name + ' list' : 'Found your profile numbers'}</h2><div class="nums">${r.hasFol ? `<div><b>${fmt(r.fol.size)}</b><span>Following</span></div>` : ''}${r.hasFans ? `<div><b>${fmt(r.fans.size)}</b><span>Followers</span></div>` : ''}${c?.fans != null ? `<div><b>${fmt(c.fans)}</b><span>Followers shown on profile</span></div>` : ''}${c?.fol != null ? `<div><b>${fmt(c.fol)}</b><span>Following shown on profile</span></div>` : ''}</div>
-  ${r.fol.size ? `<p class="mute">${esc([...r.fol.values()].slice(0, 5).map(a => '@' + a.h).join(', '))}${r.fol.size > 5 ? ' and more' : ''}</p>` : ''}${r.dupes || r.skipped ? `<p class="mute">${r.dupes} repeats and ${r.skipped} unreadable rows left out.</p>` : ''}
+  ${r.fol.size ? `<p class="mute">${esc([...r.fol.values()].slice(0, 5).map(a => '@' + a.h).join(', '))}${r.fol.size > 5 ? ' and more' : ''}</p>` : ''}<div id="plan"></div>
   ${demo && r.hasFol ? '<p>This replaces the sample accounts.</p>' : ''}${have ? `<label style="display:flex;gap:10px;align-items:start;font-weight:600"><input type="checkbox" id="complete" ${pend.whole ? 'checked' : ''} style="width:22px;height:22px;min-height:0;flex:none">This is my complete list, so remove accounts that are no longer in it</label>` : ''}
   <div class="row"><button class="btn primary" data-act="commit">Import</button><button class="btn" data-act="cancelimp">Cancel</button></div></div>`;
-  if (!busy) el.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+  showPlan(); if (!busy) el.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+}
+// What the import would change, worked out on a copy.
+function showPlan() {
+  if (!pend || !$('plan')) return; const {r, p} = pend, whole = $('complete') ? $('complete').checked : pend.whole, n = planImport(demo ? new Map() : acc, p, r, whole);
+  const rows = [r.hasFol && [n.added, 'new'], r.hasFol && [n.same, 'already here, with your decisions, protection and topics kept'], n.left && [n.left, 'no longer in the list'], n.confirmed && [n.confirmed, 'unfollows confirmed'], n.reopened && [n.reopened, 'marked as unfollowed but still in the list, so back in your queue'], r.dupes && [r.dupes, 'repeated, counted once'], r.skipped && [r.skipped, 'left out because no username could be read']].filter(Boolean);
+  $('plan').innerHTML = !rows.length ? '' : `<b>What will change</b>${rows.map(([v, l]) => `<div class="calc"><i></i><span>${l[0].toUpperCase() + l.slice(1)}</span><b>${fmt(v)}</b></div>`).join('')}${r.bad?.length ? `<p class="mute sm">Left out: ${r.bad.map(x => '“' + esc(x) + '”').join(', ')}${r.skipped > r.bad.length ? ' and more' : ''}</p>` : ''}`;
 }
 async function takeFiles(files) {
   files = [...files]; if (!files.length) return;
@@ -376,11 +424,12 @@ async function commit() {
   if (demo && r.hasFol) { acc = new Map(); demo = false; ui.skip = []; } 
   else if (demo && r.hasFans) { acc = new Map(); demo = false; }
   const {info, touched} = applyImport(acc, p, r, complete, Date.now());
-  addCount(p, {fol: c?.fol ?? (complete && r.hasFol ? r.fol.size : null), fans: c?.fans ?? (complete && r.hasFans ? r.fans.size : null), src: c ? 'From your screenshot' : 'From your import'});
+  for (const id of touched) { const a = acc.get(id); if (a) applyDirectory(a); }
+  addCount(p, {fol: c?.fol ?? (complete && r.hasFol ? r.fol.size : null), fans: c?.fans ?? (complete && r.hasFans ? r.fans.size : null), folSrc: c?.fol != null ? 'Screenshot' : 'Import', fansSrc: c?.fans != null ? 'Screenshot' : 'Import'});
   touch('me', ...new Set([...touched].map(id => 'a' + bucketOf(id)))); dials.order = null; go('mix');
-  toast([info.added && `${info.added} new`, info.left && `${info.left} no longer followed`, info.confirmed && `${info.confirmed} unfollows confirmed`, info.reopened && `${info.reopened} still followed, back on your list`].filter(Boolean).join(', ') || 'Numbers saved');
+  toast([info.added && `${info.added} new`, info.left && `${info.left} no longer followed`, info.confirmed && `${info.confirmed} unfollows confirmed`, info.reopened && `${info.reopened} still followed, back in your queue`].filter(Boolean).join(', ') || 'Numbers saved');
 }
-function addCount(p, x) { if (x.fol == null && x.fans == null) return; const l = counts[p] ||= [], last = l.at(-1); l.push({at: Date.now(), fol: x.fol ?? last?.fol ?? null, fans: x.fans ?? last?.fans ?? null, src: x.src}); counts[p] = l.slice(-60); touch('me'); }
+function addCount(p, x) { const l = addReading(counts[p] || [], x, Date.now()); if (l !== counts[p] && l.length) { counts[p] = l; touch('me'); } }
 
 // ---------- The AI ----------
 const say = e => ({sampling_disabled: 'The AI is not set up yet.', rate_limited: 'You have used today’s AI allowance. Everything read so far is saved, so carry on tomorrow.', busy: 'The free AI is busy for everyone right now. Everything read so far is saved, so carry on a little later.', session_expired: 'Please sign in again.', image_rejected: 'One of those images could not be read. Try JPEG or PNG screenshots.', cancelled: 'Stopped.'}[e?.code] || 'The AI could not finish that. Try again.');
@@ -395,7 +444,7 @@ async function readAccounts(list, fresh = false) {
         const out = await sample.ask('read', {rows: rows.map(({p, h, n}) => ({p, h, n: n || ''})), topics, fresh}, me.ctl.signal); if (!Array.isArray(out)) throw {code: 'invalid_json'};
         for (const o of out) {
           const a0 = rows[o?.i], a = a0 && acc.get(idOf(a0.p, a0.h)); if (!a) continue;
-          a.k = o.k === 'person' ? 'person' : 'public'; if (!a.m) { a.t = a.k === 'person' ? [] : (Array.isArray(o.t) ? o.t : []).filter(t => topics.includes(t)).slice(0, 3); a.c = [1, 2, 3].includes(o.c) ? o.c : 1; }
+          if (a.s === 'dir') continue; if (!a.m && !a.km) a.k = o.k === 'person' ? 'person' : 'public'; if (!a.m) { a.t = a.k === 'person' ? [] : (Array.isArray(o.t) ? o.t : []).filter(t => topics.includes(t)).slice(0, 3); a.c = [1, 2, 3].includes(o.c) ? o.c : 1; }
           if (!o.known) { a.g = a.k === 'public' && ['f', 'm', 'o'].includes(o.g) ? o.g : ''; a.r = a.k === 'public' && /^[A-Z]{2}$/.test(o.r || '') ? o.r : ''; }
           if (a.k === 'public') { a.y = String(o.y || '').slice(0, 120); if (!a.n) a.n = String(o.n || '').slice(0, 80); } else a.y = '';
           touchAcc(idOf(a.p, a.h));
@@ -414,7 +463,7 @@ function bar(msg) {
   if (reading) { t = `The AI is reading your accounts: ${fmt(reading.n)} of ${fmt(reading.total)}`; b = '<button class="btn small" data-act="stop">Stop</button>'; }
   else if (msg) { t = msg; b = u ? '<button class="btn small" data-act="read">Carry on</button>' : ''; }
   else if (demo) t = '';
-  else if (u) { t = sample ? `${plural(u, 'account')} not read yet. The AI works out what each one posts. A long list can take a while.` : `${plural(u, 'account')} not read yet. Sign in to have them read, or set topics by hand.`; b = sample ? '<button class="btn small" data-act="read">Read them</button>' : ''; }
+  else if (u) { t = sample ? `${plural(u, 'account')} not read yet. Their usernames and display names go to the AI service, Groq, to work out what each one posts.` : `${plural(u, 'account')} not read yet. Sign in to have them read, or set topics by hand.`; b = sample ? '<button class="btn small" data-act="read">Read them</button>' : ''; }
   el.hidden = !t; $('noteText').textContent = t; $('noteBtns').innerHTML = b;
 }
 async function describe(e) {
@@ -435,7 +484,7 @@ async function findAccounts(e) {
   const p = $('askP').value, t = $('askT').value, x = $('askX').value.trim(), b = $('askBtn'), web = !!limits?.webSearch;
   b.disabled = true; b.textContent = 'Looking…'; $('askMsg').textContent = web ? 'The AI is searching the web. This can take a minute.' : 'The AI is thinking this through.';
   try {
-    const less = topicsAll().filter(k => taste.w[k] < 0), seen = new Set([...sugs.filter(s => s.p === p).map(s => s.h.toLowerCase()), ...[...acc.values()].filter(a => a.p === p && a.f && !SAMPLE.includes(a)).map(a => a.h.toLowerCase())]);
+    const less = topicsAll().filter(k => taste.w[k] < 0), seen = new Set([...sugs.filter(s => s.p === p).map(s => s.h.toLowerCase()), ...[...acc.values()].filter(a => a.p === p && a.f && !demoRows.has(a)).map(a => a.h.toLowerCase())]);
     const old = sugs.filter(s => s.p === p && s.t[0] === t).map(s => s.h).slice(-40);
     const o = await sample.ask('suggest', {p, t, x, less, old, topics: topicsAll()});
     let n = 0; for (const s of Array.isArray(o) ? o : []) { const h = cleanHandle(String(s?.h || ''), p); if (!h || seen.has(h.toLowerCase())) continue; seen.add(h.toLowerCase()); const ts = [...new Set([t, ...(Array.isArray(s.t) ? s.t : []).filter(k => topicsAll().includes(k))])].slice(0, 2); sugs.push({p, h, n: String(s.n || h).slice(0, 80), y: String(s.y || '').slice(0, 160), t: ts, u: String(s.u || '').slice(0, 300), at: Date.now()}); n++; }
@@ -448,13 +497,14 @@ async function findAccounts(e) {
 function sheet(html) { $('dlg').innerHTML = html; if (!$('dlg').open) $('dlg').showModal(); }
 function accountSheet(id) {
   const a = acc.get(id); if (!a) return; const j = J(a);
-  sheet(`<div class="stack" data-id="${esc(id)}"><div class="who">${av(a)}<div><h2 id="dlgT">${esc(nameOf(a))}</h2><p class="mute">@${esc(a.h)}, ${PLATFORMS[a.p].name}${a.b ? '. Follows you' : ''}</p></div></div>${a.y ? `<p>${esc(a.y)}</p>` : ''}${verdictHtml(j.v, LABEL[j.v], j.why)}
-  <div><b>What it posts</b><p class="mute" style="font-size:14px;margin-bottom:8px">Tap up to three. Your choice replaces the AI’s.</p><div class="chips">${topicsAll().map(t => `<button data-act="tag" data-k="${esc(t)}" aria-pressed="${!!a.t?.includes(t)}">${esc(t)}</button>`).join('')}</div></div>
-  <div class="row">${a.f ? `<button class="btn bad" data-act="sdrop">Unfollow</button><button class="btn good" data-act="skeep">Keep</button>` : ''}<button class="btn" data-act="person">${a.k === 'person' ? 'Not someone I know' : 'Someone I know'}</button>${openLink(a)}<button class="btn ghost" data-act="close">Close</button></div></div>`);
+  sheet(`<div class="stack" data-id="${esc(id)}"><div class="who">${av(a)}<div><h2 id="dlgT">${esc(nameOf(a))}</h2><p class="mute">@${esc(a.h)}, ${PLATFORMS[a.p].name}${a.b ? '. Follows you' : ''}</p></div></div>${a.y ? `<p>${esc(a.y)}</p>` : ''}${verdictHtml(j.v, titleOf(a, j.v), j.why, a)}
+  <div><b>Correct its topics</b><p class="mute" style="font-size:14px;margin-bottom:8px">Tap up to three. Your choice replaces the AI’s and is never overwritten.</p><div class="chips">${topicsAll().map(t => `<button data-act="tag" data-k="${esc(t)}" aria-pressed="${!!a.t?.includes(t)}">${esc(t)}</button>`).join('')}</div>${a.o ? '<button class="link" data-act="uncorrect">Undo my correction</button>' : ''}</div>
+  <div class="row">${a.f && !a.pr ? `${a.d === 'queue' ? '' : '<button class="btn bad" data-act="sdrop">Queue unfollow</button>'}<button class="btn good" data-act="skeep">Keep</button>` : ''}<button class="btn" data-act="protect">${a.pr ? 'Remove protection' : 'Protect'}</button><button class="btn" data-act="person">${a.k === 'person' ? 'Not someone I know' : 'Someone I know'}</button>${openLink(a)}<button class="btn ghost" data-act="close">Close</button></div></div>`);
 }
 function countSheet(k) {
-  const l = counts[k]?.at(-1);
-  sheet(`<form class="stack" id="countForm" data-k="${k}"><h2 id="dlgT">${PLATFORMS[k].name} numbers</h2><p>Type the totals shown on your profile, or add a profile screenshot on the Import page.</p><div class="nums"><div><label for="cFans">Followers</label><input id="cFans" inputmode="numeric" pattern="[0-9, ]*" value="${l?.fans ?? ''}"></div><div><label for="cFol">Following</label><input id="cFol" inputmode="numeric" pattern="[0-9, ]*" value="${l?.fol ?? ''}"></div></div>${counts[k]?.length > 1 ? `<div><b>Earlier readings</b>${counts[k].slice(-7, -1).reverse().map(x => `<p class="mute">${day(x.at)}: ${fmt(x.fans)} followers, ${fmt(x.fol)} following</p>`).join('')}</div>` : ''}<div class="row"><button class="btn primary">Save today’s numbers</button><button type="button" class="btn ghost" data-act="close">Cancel</button></div></form>`);
+  const now = f => { const r = readingOf(counts[k], f); return r ? `Now ${fmt(r.n)}. ${esc(r.src)}, ${day(r.at)}` : 'Not set yet'; };
+  const old = ['fans', 'fol'].flatMap(f => observed(counts[k], f).slice(0, -1).map(r => [r.at, `${fmt(r[f])} ${f === 'fans' ? 'followers' : 'following'}`])).sort((a, b) => b[0] - a[0]).slice(0, 8);
+  sheet(`<form class="stack" id="countForm" data-k="${k}"><h2 id="dlgT">${PLATFORMS[k].name} totals</h2><p>Type what your profile shows today. Leave a box empty to keep the total and date it already has.</p><div class="nums"><div><label for="cFans">Followers</label><input id="cFans" inputmode="numeric" pattern="[0-9, ]*" autocomplete="off" aria-describedby="nFans"><span id="nFans">${now('fans')}</span></div><div><label for="cFol">Following</label><input id="cFol" inputmode="numeric" pattern="[0-9, ]*" autocomplete="off" aria-describedby="nFol"><span id="nFol">${now('fol')}</span></div></div>${old.length ? `<div><b>Earlier readings</b>${old.map(([t, x]) => `<p class="mute">${day(t)}: ${x}</p>`).join('')}</div>` : ''}<p class="mute sm">You can also add a profile screenshot on the Import page.</p><div class="row"><button class="btn primary">Save</button><button type="button" class="btn ghost" data-act="close">Cancel</button></div></form>`);
 }
 
 // ---------- Gliding pills ----------
@@ -507,31 +557,35 @@ addEventListener('hashchange', () => { const v = location.hash.slice(1); if (VIE
 function see(filter, topic = '') { ui.step = 'decide'; ui.filter = filter; ui.topic = topic; ui.shown = 60; go('clean'); }
 
 const ACT = {
-  plat: k => { ui.plat = k; render(); }, see: k => { if (k === 'kept') { ui.step = 'kept'; go('clean'); } else see(k); }, topic: k => see('all', k === 'Everything else' || k === 'People' || k === 'Not read yet' || k === 'Unclear' ? '' : k),
+  plat: k => { ui.plat = k; ui.shown = 60; if (ui.view === 'clean' && ui.step !== 'decide') $('cleanList').innerHTML = ''; render(); }, see: k => { if (k === 'kept') { ui.step = 'kept'; go('clean'); } else see(k); }, topic: k => see('all', k === 'Everything else' || k === 'People' || k === 'Not read yet' || k === 'Unclear' ? '' : k),
   theme: () => switchTheme(), look: () => lookSheet(), point: async () => toast(await keepPoint('Saved by you') ? 'Restore point saved' : 'That could not be saved. Try again.'), usepoint: k => usePoint(k),
   autotheme: () => { look.theme = 'auto'; applyLook(); touch('me'); $('dlg').close(); toast('Following your device'); },
   openqueue: () => { ui.step = 'queue'; $('cleanList').innerHTML = ''; go('clean'); }, open: (k, el) => accountSheet(el.dataset.id), counts: k => countSheet(k), close: () => $('dlg').close(),
   dial: (k, el) => { const t = el.closest('.dial').dataset.t; taste.w[t] = +el.dataset.w; if (!taste.w[t]) delete taste.w[t]; touch('me'); render(); },
   step: k => { ui.step = k; $('cleanList').innerHTML = ''; renderClean(); }, filter: k => { ui.filter = k; ui.shown = 60; renderClean(); }, cleartopic: () => { ui.topic = ''; renderClean(); }, alltopics: () => { ui.all = !ui.all; render(); }, more: () => { ui.shown += 60; renderClean(); },
-  drop: () => drop(current()), keep: () => keep(current()), later: () => { const id = current(); ui.skip = [...ui.skip.filter(x => x !== id), id]; if (!demo) touch('me'); renderClean(); },
-  dropone: (k, el) => drop(el.closest('[data-id]').dataset.id), done: (k, el) => { const id = el.closest('[data-id]').dataset.id; decide([id], 'done', `${nameOf(acc.get(id))} ticked off`); }, back: (k, el) => { const id = el.closest('[data-id]').dataset.id, a = acc.get(id); decide([id], a.d === 'done' ? 'queue' : '', 'Moved back'); },
-  alloff: () => { const l = deck(groups()).filter(a => J(a).v === 'off'); decide(l.map(a => idOf(a.p, a.h)), 'queue', `${l.length} added to your unfollow list`); },
+  drop: () => drop(current()), keep: () => keep(current()), skip: () => { const id = current(); if (!id) return; ui.skip = [...ui.skip.filter(x => x !== id), id]; if (!demo) touch('me'); renderClean(); },
+  dropone: (k, el) => drop(el.closest('[data-id]').dataset.id), done: (k, el) => { const id = el.closest('[data-id]').dataset.id, a = acc.get(id); if (ui.opened === id) ui.opened = ''; decide([id], 'done', `${nameOf(a)} marked as unfollowed. Undo changes this app only, not ${PLATFORMS[a.p].name}.`); },
+  opened: (k, el) => { ui.opened = el.closest('[data-id]').dataset.id; setTimeout(renderClean, 50); }, qskip: (k, el) => { const id = el.closest('[data-id]').dataset.id; ui.opened = ''; ui.qskip = [...ui.qskip.filter(x => x !== id), id]; renderClean(); },
+  protect: (k, el) => { const id = el.closest('[data-id]').dataset.id, on = !acc.get(id).pr; protect(id, on); if ($('dlg').open) accountSheet(id); }, ruleback: () => ruleBack(),
+  uncorrect: () => { const id = sid(), a = acc.get(id); if (!a.o) return; Object.assign(a, {t: a.o.t, c: a.o.c, k: a.o.k}); if (a.o.s) a.s = a.o.s; delete a.m; delete a.o; applyDirectory(a); touchAcc(id); accountSheet(id); render(); }, back: (k, el) => { const id = el.closest('[data-id]').dataset.id, a = acc.get(id); decide([id], a.d === 'done' ? 'queue' : '', a.d === 'done' ? 'Back in your queue. This changes this app only.' : a.d === 'queue' ? 'Taken off your queue' : 'Back in review'); },
+  alloff: () => { const l = matching(groups()).filter(bulk); decide(l.map(a => idOf(a.p, a.h)), 'queue', `${l.length} added to your queue. Nothing has changed on ${ui.plat === 'all' ? 'any platform' : PLATFORMS[ui.plat].name}.`); },
   copy: async () => { try { await navigator.clipboard.writeText(groups().queue.map(a => '@' + a.h).join('\n')); toast('Usernames copied'); } catch { toast('Copying is blocked here. Download the file instead.'); } },
   csv: () => save('unfollow-list.csv', 'platform,username,name,topics,link\n' + groups().queue.map(a => [PLATFORMS[a.p].name, a.h, a.n || '', (a.t || []).join(' / '), PLATFORMS[a.p].url(a.h)].map(x => '"' + String(x).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"').join(',')).join('\n')),
   gap: k => { $('askT').value = k; $('askForm').scrollIntoView({block: 'center', behavior: 'smooth'}); $('askBtn').focus({preventScroll: true}); },
   followed: (k, el) => { const s = sugOf(el); s.s = 'yes'; if (!demo) { const id = idOf(s.p, s.h); acc.set(id, {...acc.get(id), p: s.p, h: s.h, n: s.n, t: s.t, y: s.y, c: 3, k: 'public', f: 1, at: Date.now()}); touchAcc(id); } touch('me'); renderFollow(); toast(demo ? 'Noted. Import your accounts to see it in your mix.' : 'Added to your mix'); },
   nope: (k, el) => { const s = sugOf(el); s.s = 'no'; touch('me'); renderFollow(); toast('Won’t be suggested again', () => { s.s = ''; touch('me'); }); },
   imp: k => { ui.imp = k; pend = null; renderImport(); }, commit: () => commit(), cancelimp: () => { pend = null; preview(); },
-  read: () => readAccounts(unreadList()), readwho: () => readAccounts(whoTodo(following()), true), readfans: () => readAccounts([...acc.values()].filter(a => a.b && !a.f && !a.c)), stop: () => reading?.ctl.abort(), undo: () => { undo?.(); undo = null; $('toast').hidden = true; dials.order = null; render(); },
-  tag: (k, el) => { const id = sid(), a = acc.get(id), t = a.t || []; a.t = t.includes(k) ? t.filter(x => x !== k) : [...t, k].slice(-3); a.c = a.t.length ? 3 : 1; a.m = 1; a.k = 'public'; touchAcc(id); const y = $('dlg').scrollTop; accountSheet(id); $('dlg').scrollTop = y; $('dlg').querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus({preventScroll: true}); render(); },
-  sdrop: () => { const id = sid(); $('dlg').close(); drop(id); }, skeep: () => { const id = sid(); $('dlg').close(); keep(id); }, person: () => { const id = sid(), a = acc.get(id); a.k = a.k === 'person' ? 'public' : 'person'; touchAcc(id); accountSheet(id); render(); },
-  wipe: async () => { acc = new Map(SAMPLE.map(a => [idOf(a.p, a.h), a])); demo = true; taste = {w: {...START}, custom: []}; counts = {}; sugs = []; look = {name: '', theme: 'auto'}; applyLook(); dials.order = null; dirty.clear(); $('dlg').close(); let bad = false; if (store) for (const p of points) for (let i = 0; i < p.parts; i++) try { await vault(p.id + '-' + i).delete(); } catch { bad = true; } points = []; if (store) for (const k of ['me', ...Array.from({length: BUCKETS}, (_, i) => 'a' + i)]) { try { delete lastSaved[k]; await store.doc(k).delete(); } catch { bad = true; } } go('mix'); toast(bad ? 'Some saved data could not be deleted. Try again.' : 'Everything deleted'); }
+  read: () => readAccounts(unreadList()), readwho: () => readAccounts(whoTodo(following()), true), readfans: () => readAccounts([...acc.values()].filter(a => a.b && !a.f && !a.c)), stop: () => reading?.ctl.abort(), undo: () => { undo?.(); undo = null; dials.order = null; render(); toast('Undone in this app'); },
+  tag: (k, el) => { const id = sid(), a = acc.get(id), t = a.t || []; if (!a.m && !a.o) a.o = {t: [...t], c: a.c || 0, k: a.k || '', s: a.s || ''}; delete a.s; a.t = t.includes(k) ? t.filter(x => x !== k) : [...t, k].slice(-3); a.c = a.t.length ? 3 : 1; a.m = 1; a.k = 'public'; touchAcc(id); const y = $('dlg').scrollTop; accountSheet(id); $('dlg').scrollTop = y; $('dlg').querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus({preventScroll: true}); render(); },
+  sdrop: () => { const id = sid(); $('dlg').close(); drop(id); }, skeep: () => { const id = sid(); $('dlg').close(); keep(id); }, person: () => { const id = sid(), a = acc.get(id); a.k = a.k === 'person' ? 'public' : 'person'; a.km = 1; touchAcc(id); accountSheet(id); render(); },
+  wipe: async () => { acc = demoAcc(); demo = true; taste = {w: {...START}, custom: []}; counts = {}; sugs = []; look = {name: '', theme: 'auto'}; applyLook(); dials.order = null; dirty.clear(); $('dlg').close(); let bad = false; if (store) for (const p of points) for (let i = 0; i < p.parts; i++) try { await vault(p.id + '-' + i).delete(); } catch { bad = true; } points = []; if (store) for (const k of ['me', ...Array.from({length: BUCKETS}, (_, i) => 'a' + i)]) { try { delete lastSaved[k]; await store.doc(k).delete(); } catch { bad = true; } } go('mix'); toast(bad ? 'Some saved data could not be deleted. Try again.' : 'Everything deleted'); }
 };
 const sid = () => $('dlg').querySelector('[data-id]').dataset.id, sugOf = el => sugs.find(s => s.p + ':' + s.h === el.closest('[data-s]').dataset.s);
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) { ACT[el.dataset.act]?.(el.dataset.k, el); beads(); } });
-document.addEventListener('keydown', e => { if (ui.view !== 'clean' || ui.step !== 'decide' || $('dlg').open || e.target.matches('input,textarea,select')) return; if (e.key === 'ArrowLeft') { e.preventDefault(); drop(current()); } if (e.key === 'ArrowRight') { e.preventDefault(); keep(current()); } });
+document.addEventListener('keydown', e => { if (ui.view !== 'clean' || ui.step !== 'decide' || $('dlg').open || e.target.matches('input,textarea,select')) return; if (e.key === 'ArrowLeft') { e.preventDefault(); drop(current()); } if (e.key === 'ArrowRight') { e.preventDefault(); keep(current()); } if (e.key.toLowerCase() === 's' && !e.metaKey && !e.ctrlKey) ACT.skip(); });
+document.addEventListener('change', e => { if (e.target.id === 'complete') showPlan(); });
 document.addEventListener('input', e => { if (e.target.id === 'q') { ui.q = e.target.value.trim().toLowerCase(); ui.shown = 60; if (ui.q && ui.filter === 'off') ui.filter = 'all'; renderClean(); } });
-$('goClean').onclick = () => see(tally(following(), taste.w).off ? 'off' : 'all');
+$('goClean').onclick = () => see(T(following()).off ? 'off' : 'all');
 $('sayForm').onsubmit = describe; $('askForm').onsubmit = findAccounts;
 $('addForm').onsubmit = e => { e.preventDefault(); const t = $('addTopic').value.trim().replace(/[;|]/g, ''); if (!t) return; const same = topicsAll().find(x => x.toLowerCase() === t.toLowerCase()); if (!same) taste.custom.push(t); taste.w[same || t] = 1; $('addTopic').value = ''; dials.order = null; touch('me'); render(); toast(`${same || t} set to More`); };
 $('pasteForm').onsubmit = e => { e.preventDefault(); const t = $('paste').value; if (!t.trim()) return $('paste').focus(); const r = mergeReads([readText('pasted.txt', t, ui.imp)]); if (!r.fol.size) return preview('No usernames found. Put one on each line.'); pend = {r, p: ui.imp, c: null, whole: false}; $('paste').value = ''; $('paste').rows = 3; preview(); };
