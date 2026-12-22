@@ -36,7 +36,7 @@ function countsPanel(){
  const r=latest(p)
  return `<button class=compare onclick="countHistory(${p})"><span class="line clip">${icon(p)} <span>${n}${r?`<small>${esc(new Date(r.at).toLocaleDateString('en-GB',{day:'numeric',month:'short'}))}</small>`:''}</span></span><b>${fmt(r?.fans)}</b><b>${fmt(r?.out)}</b></button>`
  }).join('')}
- <small class=hint>Connected profiles refresh while you use the app. A dash means the count is unavailable.</small><button class="primary wide hint" onclick="socialHub()">Account sync</button><small id="syncFeedback" role=status></small>
+ <small class=hint>Enter exact counts manually or use a screenshot. Dashes mean unavailable.</small>${connectionButton()}<button class="primary wide hint" onclick="scanPhoto()">Scan screenshot</button><button class="wide hint" onclick="screenHelp()">iPhone screenshot shortcut</button><small id="syncFeedback" role=status></small>
  <button class="wide hint" onclick="countHistory()">Compare &amp; share</button></section>`
 }
 function countEditor(p){
@@ -100,14 +100,14 @@ function countHistory(p=platforms.findIndex((n,i)=>latest(i))){
  <div class=compare><span>Change</span><b>${delta(first.fans,r.fans)}</b><b>${delta(first.out,r.out)}</b></div></div>
  ${rows.length===1?'<small>Only the starting point is recorded. Check again after cleanup.</small>':''}
  <button onclick="shareCard(${p})">Preview share card</button>`:'<p>No reading yet for this account.</p>'}
- <button class=primary onclick="socialHub()">Account sync</button><button onclick="countEditor(${p})">Enter counts manually</button>
+ ${connectionButton()}<button onclick="countEditor(${p})">Enter counts manually</button>
  <button onclick="countEditor(${(p+1)%4})">Next · ${platforms[(p+1)%4]}</button>
  ${rows.length?`<details><summary>History · ${rows.length}</summary>${rows.slice().reverse().map(v=>`<p>${sourceName(v)} · ${stamp(v.at)}<small>${fmt(v.fans)} followers · ${fmt(v.out)} following</small></p>`).join('')}</details>`:''}`)
 }
 function shareCard(p=-1){
  const r=latest(p),first=countLog(p)[0],start=data.points?.[0],now=measure(data,idx)
  if(p<0&&!start)return countHistory()
- const rows=r?[['Followers',first.fans,r.fans],['Following',first.out,r.out]]:[['Following',start.n,now.n],['Protected',start.protected,now.protected],['Feed health',start.health,now.health]]
+ const rows=r?[['Followers',first.fans,r.fans],['Following',first.out,r.out]]:[['Following',start.n,now.n],['Protected',start.protected,now.protected],showHealth(start)&&showHealth(now)?['Feed health',start.health,now.health]:['Classified',classifiedText(start.n,start.n-start.unknown),classifiedText(now.n,now.n-now.unknown)]]
  modal('Share progress',`<canvas id=poster width=1080 height=1080 style="width:100%;border-radius:18px"></canvas>
  <small>Only the totals and dates shown here will be shared. No handles or photos.</small><button class=primary id=shareImage disabled>Share or save image</button>
  <button onclick="countHistory()">Other profiles</button>`)
@@ -122,9 +122,9 @@ function shareCard(p=-1){
  rows.forEach(([name,a,b],i)=>{
   const y=575+i*132
   g.fillStyle='#ffffff18';g.fillRect(60,y-78,960,110)
-  put(name,85,y,43);put(fmt(a),665,y,48,'right','#fff',270);put(fmt(b),995,y,48,'right','#99f8d6',290)
+  put(name,85,y,43);put(fmt(a),665,y,typeof a==='string'?31:48,'right','#fff',290);put(fmt(b),995,y,typeof b==='string'?31:48,'right','#99f8d6',310)
  })
- put(r?'Recorded profile counts':'Active lists · Health out of 100',70,972,32,'left','#a6f1db')
+ put(r?'Recorded profile counts':showHealth(start)&&showHealth(now)?'Active lists · Health out of 100':'Active lists · Classification coverage',70,972,32,'left','#a6f1db')
  const btn=shareImage
  poster.toBlob(blob=>{if(!blob)return;btn.disabled=false;btn.onclick=async()=>{const file=new File([blob],'Feed-Cleanser.png',{type:'image/png'});try{if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]});else download(blob,file.name)}catch(e){if(e.name!=='AbortError')download(blob,file.name)}}})
 }
@@ -133,6 +133,7 @@ const sourceName=r=>r.source==='API'?'Connected profile':r.source==='Screenshot'
 let linksView=[],socialBusy=false,lastPoll=0
 const connectionPath=p=>'/api/social/'+platforms[p].toLowerCase()+'/'
 async function socialRequest(path,link){
+ if(reviewer)throw Error('Review only')
  const res=await fetch('/api/social/'+path,{cache:'no-store',signal:AbortSignal.timeout(22000),...(path==='status'?{}:{method:'POST',headers:{'X-Feed-Action':'social','X-Connection':link||''}})})
  const body=await res.json()
  if(!res.ok)throw Error(body.error||'offline')
@@ -141,12 +142,13 @@ async function socialRequest(path,link){
 const socialCall=(p,op,link)=>socialRequest(platforms[p].toLowerCase()+'/'+op,link)
 const attached=(p,r)=>r?.link&&owner(p).toLowerCase()===r.h.toLowerCase()&&countLog(p).some(a=>a.link===r.link)
 async function socialHub(note=''){
+ if(reviewer)return modal('Reviewer mode','<p>Open your regular workspace to manage live connections.</p><button onclick="scanPhoto()">Try the scanner</button>')
  modal('Account sync','<p id=linkLoading>Checking connections…</p>')
  const marker=$('linkLoading')
  let result
  try{result=await socialRequest('status')}catch{}
  if(!dlg.open||!marker.isConnected)return
- linksView=result?.rows?.map(r=>({...r,guest:result.guest}))||[]
+ linksView=result?.rows?.map(r=>({...r,guest:result.guest,scheduled:result.scheduled}))||[]
  const available=linksView.some(r=>r.ready)
  const help=!result?'Offline. Saved totals are still available.':!available?'Automatic refresh needs developer setup. Use an iPhone shortcut to read a screenshot in the meantime.':'Connect one profile per platform. Refresh runs every 15 minutes while Home is open and checks again when you return.'
  modal('Account sync',`${note?'<b role=status>'+esc(note)+'</b>':''}<small>${help}</small>
@@ -167,8 +169,9 @@ function linkDetails(p){
  ${!r?'<small>Try again when online.</small>':!r.ready?`<div class=mini><b>Setup required</b><p>The app owner needs to register ${n} access and configure credentials.</p><small style="overflow-wrap:anywhere">Callback URL<br>${location.origin+connectionPath(p)}return</small></div>`:
  r.reset?'<p>Disconnect the old connection before trying again.</p>':
  `<small>Feed Cleanser stores encrypted access tokens and the latest totals on its server until disconnected. No posting or unfollowing permissions. Changes to your following list still happen on ${n}.</small>${r.guest?'<a class=primary target=_top href="/signin-with-chatgpt?return_to=%2F%3Fconnections%3Dopen">Sign in first</a>':`<button class=primary onclick="beginSocial(${p})">${r.h?'Reconnect':'Connect'} ${n}</button>`}`}
+ ${r?.scheduled&&r?.link?`<small>Background refresh checks counts hourly and saves up to 90 daily readings encrypted on the server. Your following list stays local.</small><button onclick="setBackground(${p})">${r.background?'Stop':'Enable'} background refresh</button>`:''}
  ${r?.h||r?.reset?`<button class=danger onclick="removeSocial(${p})">Disconnect</button>`:''}
- <button onclick="countEditor(${p})">Enter counts manually</button><button onclick="socialHub()">All connections</button>`)
+ <button onclick="countEditor(${p})">Enter counts manually</button><button onclick="connectionsReady?socialHub():dlg.close()">${connectionsReady?'All connections':'Close setup'}</button>`)
 }
 async function beginSocial(p){
  try{const a=await socialCall(p,'start');location.assign(a.url)}catch{fail('Sign in first or try again later.')}
@@ -208,6 +211,7 @@ async function syncProfiles(force=false,only=-1){
    try{
     const v=force||Date.now()-r.at>=900000?await socialCall(p,'refresh',r.link):r
     if(current!==data||active!==workspace||!attached(p,v))return
+    for(const row of v.daily||[])if(row.at>latest(p).at&&row.at<v.at)storeReading(p,v.h,row.fans,row.out,row.at,'API',v.link)
     if(v.at>latest(p).at){
      storeReading(p,v.h,v.fans,v.out,v.at,'API',v.link)
      persist();changed()
@@ -223,6 +227,10 @@ async function syncProfiles(force=false,only=-1){
  else if($('syncFeedback')&&bad)$('syncFeedback').textContent=msg
 }
 function startConnections(){
+ socialRequest('status').then(({rows})=>{
+  connectionsReady=rows.some(r=>r.ready)
+  if(connectionsReady&&!dlg.open&&[0,3,4].includes(page))paint()
+ }).catch(()=>{})
  const status=new URLSearchParams(location.search).get('connections')
  if(status==='personal'){personalInstagram()}else if(status){
   history.replaceState(null,'','/')
@@ -242,7 +250,7 @@ function screenHelp(personal=false){
  <input readonly aria-label="Shortcut prefix" onclick="this.select()" value="${location.origin}/#scan=">
  <button onclick="copyScanPrefix()">Copy prefix</button>
  <p>Add <b>Open URLs</b> with that Text. Share a screenshot cropped to just the totals and labels to Feed counts. Review before saving.</p>
- <small>Use Safari with your usual workspace. The text is read locally from the URL fragment, which may appear in browser history. Avoid including private details.</small><button onclick="${personal?'personalInstagram()':'socialHub()'}">Back</button>`)
+ <small>Use Safari with your usual workspace. The text is read locally from the URL fragment, which may appear in browser history. Avoid including private details.</small><button onclick="${personal?'personalInstagram()':connectionsReady?'socialHub()':'dlg.close()'}">Back</button>`)
 }
 async function copyScanPrefix(){
  try{await navigator.clipboard.writeText(location.origin+'/#scan=');notify('Prefix copied')}catch{fail('Select and copy the prefix above.')}
@@ -284,13 +292,19 @@ function personalInstagram(){
  modal('Personal Instagram',`<div class="mini spread"><span class=line>${icon(0)} <b>${owner(0)?'@'+esc(owner(0)):'Instagram'}</b></span><span class="chip good">Personal</span></div>
  <p>Instagram does not offer automatic count updates for personal profiles. You can keep this account and track changes without typing the numbers.</p>
  ${r?`<div class=mini><small>Last saved · ${stamp(r.at)}</small><b>${fmt(r.fans)} followers · ${fmt(r.out)} following</b></div>`:''}
- <button class=primary onclick="screenHelp(true)">Set up the iPhone shortcut</button>
+ <button class=primary onclick="scanPhoto()">Scan screenshot</button><button onclick="screenHelp(true)">Set up the iPhone shortcut</button>
  <ol style="padding-left:20px;line-height:1.55"><li>Before cleanup, screenshot your profile. Crop to the counts and labels.</li><li>Share to <b>Feed counts</b>. Verify the handle and both totals, then save.</li><li>Repeat after cleanup to compare the two readings.</li></ol>
  ${r?'<button onclick="countHistory(0)">Compare &amp; share</button>':''}
  <button onclick="importer()">Import a list for cleanup</button>
  <button onclick="countEditor(0)">Enter counts manually</button>
- <button onclick="socialHub()">All connections</button>`)
+ <button onclick="connectionsReady?socialHub():dlg.close()">${connectionsReady?'All connections':'Close setup'}</button>`)
 }
 function instagramKind(){
- modal('Instagram account type',`<button class=primary onclick="personalInstagram()">Personal account</button><small>Use a screenshot to track counts on iPhone.</small><button onclick="linkDetails(0)">Creator or Business account</button><small>Check availability for automatic updates.</small><button onclick="socialHub()">All connections</button>`)
+ modal('Instagram account type',`<button class=primary onclick="personalInstagram()">Personal account</button><small>Use a screenshot to track counts on iPhone.</small><button onclick="linkDetails(0)">Creator or Business account</button><small>Check availability for automatic updates.</small><button onclick="connectionsReady?socialHub():dlg.close()">${connectionsReady?'All connections':'Close setup'}</button>`)
+}
+
+async function setBackground(p){
+ const r=linksView[p]
+ try{await socialCall(p,r.background?'disable':'enable',r.link);socialHub(r.background?'Background refresh stopped.':'Background refresh enabled.')}
+ catch{fail('Check your connection and try again.')}
 }

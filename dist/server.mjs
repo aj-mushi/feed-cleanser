@@ -42,14 +42,14 @@ export async function api(request,env){
  const saved=await env.BUCKET.put(key,body,{onlyIf:version==='new'?{etagDoesNotMatch:'*'}:{etagMatches:version}})
  return saved?json({ok:true,etag:saved.etag}):json({},409)
 }
-export default {async fetch(request,env){
+export default {async scheduled(event,env,ctx){ctx.waitUntil(backgroundRefresh(env))},async fetch(request,env){
  const path=new URL(request.url).pathname
  if(path.startsWith('/api/')){
   try{return await api(request,env)}catch{return json({error:'Unavailable'},503)}
  }
  const file=assets[path==='/'?'/index.html':path]
  if(!file||!['GET','HEAD'].includes(request.method))return new Response('Not found',{status:404})
- return new Response(request.method==='HEAD'?null:Uint8Array.from(atob(file[1]),s=>s.charCodeAt(0)),{headers:{'Content-Type':file[0],'Cache-Control':'no-cache','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; connect-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; worker-src 'self'; object-src 'none'; base-uri 'none'"}})
+ return new Response(request.method==='HEAD'?null:Uint8Array.from(atob(file[1]),s=>s.charCodeAt(0)),{headers:{'Content-Type':file[0],'Cache-Control':'no-cache','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; connect-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; worker-src 'self'; object-src 'none'; base-uri 'none'"}})
 }}
 
 // Read-only social connections. Site sign-in remains the only identity boundary.
@@ -133,7 +133,15 @@ async function pull(c,access){
  if(!uid||typeof u.username!=='string'||!/^[a-z0-9_][a-z0-9_.]{0,29}$/i.test(u.username)||![fans,...(c.p===1?[]:[out])].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error('metrics')
  return {uid,h:u.username,fans,out,at:Date.now()}
 }
-const visibleStats=({h,fans,out,at,link})=>({h,fans,out,at,link})
+const visibleStats=({h,fans,out,at,link,daily=[],background=false})=>({h,fans,out,at,link,daily,background})
+function addDaily(a,stats){
+ const daily=[...(a.daily||[])]
+ const day=Math.floor(stats.at/86400000)
+ const entry={fans:stats.fans,out:stats.out,at:stats.at}
+ if(daily.length&&Math.floor(daily.at(-1).at/86400000)===day)daily.pop()
+ daily.push(entry)
+ return {...a,...stats,daily:daily.slice(-90)}
+}
 async function social(req,env,user){
  const url=new URL(req.url),db=env.BUCKET
  const [, , ,name,op]=url.pathname.split('/'),p=services.findIndex(s=>s[0]===name)
@@ -145,7 +153,7 @@ async function social(req,env,user){
    try{return {ready:c.ready,...visibleStats(await (await vault(c.secret,root+n)).open(file))}}
    catch{return {ready:c.ready,reset:true}}
   }))
-  return json({rows})
+  return json({rows,scheduled:env.SOCIAL_CRON_ENABLED==='1'})
  }
  if(p<0||url.origin!==origin)return json({},404)
  const c=config(env,p),path=root+name,pending=path+'-pending'
@@ -176,15 +184,24 @@ async function social(req,env,user){
    if(old&&(await box.open(old)).uid!==stats.uid)return back('different')
    const link=old?(await box.open(old)).link:crypto.randomUUID()
    if((await db.head(pending))?.etag!==claim.etag)return back('expired')
-   if(!await db.put(path,await box.seal({...stats,...t,link}),{onlyIf:old?{etagMatches:old.etag}:{etagDoesNotMatch:'*'}}))return back('expired')
+   if(!await db.put(path,await box.seal(addDaily({...old&&await box.open(old),...t,link},stats)),{onlyIf:old?{etagMatches:old.etag}:{etagDoesNotMatch:'*'}}))return back('expired')
    return back('linked')
   }catch{return back('failed')}
  }
- if(op!=='refresh')return json({},404)
+ if(!['refresh','enable','disable'].includes(op))return json({},404)
  const f=await db.get(path)
  if(!f)return json({},404)
  let a=await box.open(f)
  if(req.headers.get('X-Connection')!==a.link)return json({},409)
+ if(op!=='refresh'){
+  if(op==='enable'&&env.SOCIAL_CRON_ENABLED!=='1')return json({},409)
+  a.background=op==='enable'
+  if(!await db.put(path,await box.seal(a),{onlyIf:{etagMatches:f.etag}}))return json({},409)
+  return json(visibleStats(a))
+ }
+ return refreshRecord(db,path,box,f,a,c)
+}
+async function refreshRecord(db,path,box,f,a,c){
  if(Date.now()-a.at<60000)return json(visibleStats(a))
  const write=async(row,etag)=>db.put(path,await box.seal(row),{onlyIf:{etagMatches:etag}})
  let version=f.etag
@@ -198,8 +215,34 @@ async function social(req,env,user){
   }
   const stats=await pull(c,a.access)
   if(stats.uid!==a.uid)throw Error('auth')
-  a={...a,...stats}
+  a=addDaily(a,stats)
   if(!await write(a,version))return json({},409)
   return json(visibleStats(a))
  }catch(e){return json({error:['limit','auth'].includes(e.message)?e.message:'provider'},502)}
+}
+
+// Trigger only via a trusted scheduler. No public batch route and no user lists.
+export async function backgroundRefresh(env){
+ if(env.SOCIAL_CRON_ENABLED!=='1')return
+ const db=env.BUCKET
+ let cursor,updated=0,failed=0
+ do{
+  const page=await db.list({prefix:'social/v1/',cursor,limit:100})
+  for(const {key} of page.objects){
+   const p=services.findIndex(([n])=>key.endsWith('/'+n))
+   if(p<0)continue
+   const c=config(env,p)
+   if(!c.ready)continue
+   try{
+    const f=await db.get(key)
+    if(!f)continue
+    const box=await vault(c.secret,key),a=await box.open(f)
+    if(!a.background||Date.now()-a.at<3600000)continue
+    const r=await refreshRecord(db,key,box,f,a,c)
+    if(r.ok)updated++;else failed++
+   }catch{failed++}
+  }
+  cursor=page.truncated?page.cursor:undefined
+ }while(cursor)
+ return {updated,failed}
 }

@@ -73,3 +73,56 @@ dialog:has(.editor){max-height:95dvh}
 #profileButton a{width:100%}
 @media(max-width:720px){.counts,.pulse{padding:15px}.counts .compare{font-size:13px}.counts .muted{font-size:12px}.welcome h2{font-size:23px}.welcome button{padding:10px 12px}.pulse .pair button{padding:8px}.tabs button{padding:8px 4px;font-size:13px}.tri small{font-size:11px}}
 
+
+/* Dawn */
+html{--bg:#f6f6fb;--card:white;--ink:#211e39;--sub:#686781;--border:#e6e5ef;--wash:#f3f2fa;--green:#5c49d1;--mint:#efecff;--blue:#3068ad;--ice:#e6f2ff;--rose:#ffebe9;--red:#ad3941;--sand:#fff2df;--amber:#995119}
+html.dark{--bg:#11101e;--card:#1d1b30;--ink:#f8f7ff;--sub:#bcbad2;--border:#35324a;--wash:#29263f;--green:#c4b8ff;--mint:#352e62;--blue:#9fcaff;--ice:#243959;--red:#ffb9b9;--rose:#482837;--amber:#ffcf98;--sand:#46352e}
+body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.015em}
+header{background:var(--card);color:var(--ink);border-bottom:1px solid var(--border)}
+.brand{letter-spacing:-.85px;font-weight:780;gap:8px}.brand svg{width:32px;height:32px}
+nav button,.profile{color:var(--sub)}.profile{background:var(--wash);border-radius:30px;color:var(--ink);gap:7px}.profile i{background:#8065e7}.profile svg{transform:rotate(90deg);width:15px}
+nav button.active{background:var(--mint);color:var(--green)}
+h1,h2,h3{letter-spacing:-.04em}h1{font-size:clamp(28px,4vw,36px)}h2{font-size:20px}
+.card,.shortcuts{background:var(--card);border:1px solid var(--border);box-shadow:0 4px 14px #25205b05;border-radius:21px}
+.primary{background:#614ed7;color:white;box-shadow:0 2px 4px #3e32b51a}.primary:hover{background:#5440c8}
+button:hover,a:hover{border-color:var(--green)}button.hint{padding:10px 14px;margin-top:14px}
+button:focus-visible,a:focus-visible,input:focus,textarea:focus,select:focus-visible{outline:3px solid #9883ed}
+button.subtle{color:var(--green);gap:2px}.subtle svg{width:16px}
+.homeGrid{display:grid;grid-template-columns:1.5fr 1fr;gap:20px;align-items:start}
+.homePrimary,.homeSide{display:grid;gap:14px;min-width:0}.homeSide .tagset,.miniFeed .track{margin:12px 0}
+.landscape{position:relative;overflow:hidden;isolation:isolate;background:#292051;color:#fff;border-radius:24px;min-height:228px;display:flex;align-items:center;box-shadow:0 9px 18px -12px #422b92aa}
+.horizon{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.landContent{padding:27px 30px}.eyebrow{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#eee9ff}
+.landContent h2{font-size:29px;line-height:1.18;letter-spacing:-1.3px;margin:13px 0 4px}.landContent strong{font-size:43px;letter-spacing:-2px}
+.landContent p{margin:0;color:#eeeaff;font-size:15px}.landContent button{border:0;background:white;color:#342a72;gap:12px;margin-top:23px;font-size:15px;border-radius:30px;padding:11px 18px}
+.shortcuts{display:grid;grid-template-columns:repeat(3,1fr);padding:14px 0}
+.shortcuts button{background:none;border:0;border-radius:0;display:grid;grid-template-columns:auto auto;gap:1px 6px;align-items:center;justify-content:center;padding:0}
+.shortcuts button+button{border-left:1px solid var(--border)}.shortcuts strong{font-size:20px}.shortcuts small{font-weight:500;grid-column:1/-1;font-size:13px}.shortcuts i{display:grid;color:var(--green)}.shortcuts button:nth-child(2) i{color:#149d89}.shortcuts button:nth-child(3) i{color:#e77758}
+.upcoming{padding:12px 20px 8px}.nextRow{width:100%;text-align:left;border:none;padding:12px 0;border-radius:0;gap:15px}.nextRow+.nextRow{border-top:1px solid var(--border)}.nextRow .grow{display:grid;gap:2px;flex:1;min-width:0}.nextRow b{font-size:15px}.nextRow small{font-size:13px;font-weight:450}.nextRow>svg{color:var(--sub);width:16px}
+.miniFeed .track i,.track i{background:var(--green)}.miniFeed .pair{margin-top:15px}
+.homeTitle{padding:22px 0}.intro button.primary{border-radius:24px}
+.trendGraph{width:100%;height:104px;margin:9px 0;display:block}.trendGraph circle{stroke:var(--card);stroke-width:2px}
+.scanPreview{display:block;max-height:250px;max-width:100%;object-fit:contain;margin:auto;border-radius:12px}
+.ocrDrop{padding:22px;background:var(--mint);border:1px dashed var(--green);border-radius:18px;display:grid;text-align:center;gap:9px}.ocrDrop input{width:100%;background:var(--card)}
+dialog{border-radius:24px}dialog::backdrop{background:#17142b73;backdrop-filter:blur(6px)}
+.deck{background:radial-gradient(ellipse at 50% 0%,var(--mint),var(--card) 80%)}.deck h2,.deck small{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){.homePrimary,.homeSide,.card{animation:appear .21s ease-out}.nextRow:hover{transform:translateX(2px)}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important}}
+@media(max-width:810px){
+ .homeGrid{grid-template-columns:minmax(0,1fr);gap:13px}.homePrimary,.homeSide{gap:12px}
+ .brand{font-size:18px}.brand svg{width:28px;height:28px}.profile{max-width:42%;font-size:13px;padding:7px 10px;min-height:36px}
+ .homeTitle,.intro{padding:15px 0;margin:0}.intro .primary{min-height:40px}.homeTitle h1{font-size:28px}
+ .landscape{min-height:195px;border-radius:22px}.landContent{padding:20px}.landContent h2{font-size:24px;margin:9px 0 3px}.landContent strong{font-size:36px}.landContent button{margin-top:18px;font-size:14px}.landContent p{font-size:14px}.eyebrow{font-size:10.5px}
+ .upcoming{padding:9px 15px 6px}.nextRow{padding:10px 0}.nextRow .avatar{width:38px;height:38px}
+ .shortcuts{padding:10px 0}.shortcuts strong{font-size:18px}
+ nav button.active{background:none;color:var(--green)}nav button.active svg{stroke-width:2.4px}nav button{position:relative}nav button.active:before{content:"";width:31px;height:3px;background:var(--green);position:absolute;top:-4px;border-radius:3px}
+ .tools:has([aria-label="Search creators"]){display:grid;grid-template-columns:1fr 1fr}
+ .tools [aria-label="Search creators"]{grid-column:1/-1;width:100%}
+ .deckMode .intro{padding:7px 0}.deckMode .tabs{margin:4px 0}.deckMode #surface{margin-top:8px}
+ .deck{padding:12px;max-height:calc(100svh - 425px - env(safe-area-inset-bottom));overflow:auto;touch-action:pan-y;min-height:180px}
+ .deck .avatar{height:56px;width:56px;margin:6px auto}.deck h2,.deck p{margin:5px 0}.deck .pill{margin:4px}.deck p{font-size:14px}.deck+div{margin:8px auto;gap:7px}.deck+div button{padding:8px 4px}.deck small{font-size:13px}
+ .virtual .row .pill{font-size:11px;max-width:87px;white-space:normal;line-height:1.2}
+ .row .name{min-width:0}
+}
+@media(max-width:360px){.brand{font-size:16px}.profile{max-width:38%}.landscape .horizon{width:110%;left:0}}
+

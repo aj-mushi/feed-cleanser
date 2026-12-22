@@ -2,25 +2,25 @@ function rules(d,p){return d.rules?.[p]||d}
 function owner(p){return data.owners?.[p]||''}
 function netStats(p){
  const rows=idx.current.filter(x=>x.a.p===p)
- return [rows.length,rows.filter(x=>x.protectedNow).length,rows.filter(actionable).length,rows.filter(x=>x.queued).length]
+ return [rows.length,rows.filter(x=>x.status==='Matched').length,rows.filter(actionable).length,rows.filter(x=>x.queued).length]
 }
 function networks(){
  return `<div class="card networks"><div class=spread><h2>All platforms</h2><button class=subtle onclick="accountCenter()">Account center</button></div>
- <div class=nethead><span>Active accounts</span><span>Listed</span><span>Protected</span><span>Review</span></div>
+ <div class=nethead><span>Active accounts</span><span>Listed</span><span>Matched</span><span>Review</span></div>
  ${platforms.map((name,p)=>`<button class=net onclick="manageNet(${p})"><span class=logo>${icon(p)}</span><span class=grow>${name}<small class=clip>${owner(p)?'@'+esc(owner(p)):netStats(p)[0]?'Imported list':'Add account'}</small></span>${netStats(p).slice(0,3).map(v=>'<b>'+fmt(v)+'</b>').join('')}</button>`).join('')}
  <div class="spread hint"><button onclick="duplicates()">Creator matches</button><button onclick="photoDialog()">Photos</button></div></div>`
 }
 function accountCenter(){
  modal('Account center',`<div class="mini spread"><div><b>${esc(data.label)}</b><small>${data.demo?'Demo':'Local workspace'} · ${idx.total} following</small></div><button onclick="profileDialog()">Switch</button></div>
  ${platforms.map((n,p)=>`<button class=spread onclick="manageNet(${p})">${icon(p)} <span class=grow>${n}</span><small class=clip>${owner(p)?'@'+esc(owner(p)):netStats(p)[0]+' following'}</small> ›</button>`).join('')}
- <button class=primary onclick="socialHub()">Connect accounts</button><button onclick="profileDialog()">Manage workspaces</button><button onclick="topicIdeas()">Suggested topics</button>
+ ${connectionButton('Connect accounts')}<button onclick="profileDialog()">Manage workspaces</button><button onclick="topicIdeas()">Suggested topics</button>
  <button onclick="photoDialog()">Profile photos</button>
  <button class=primary onclick="cloudDialog()">${liveSync?"Manage automatic sync":"Sign-in &amp; encrypted sync"}</button>
  <small>Continue as a guest or sign in to transfer a workspace.</small>`)
 }
 function manageNet(p){
  const [total,held,left,q]=netStats(p)
- modal(platforms[p],`<div class="line wrap">${icon(p)} <strong>${total} following</strong><span class="pill good">${held} protected</span><span class=pill>${q} queued</span></div>
+ modal(platforms[p],`<div class="line wrap">${icon(p)} <strong>${total} following</strong><span class="pill good">${held} matched · ${idx.current.filter(x=>x.a.p===p&&data.locks[x.a.id]).length} protected</span><span class=pill>${q} queued</span></div>
  <button onclick="countEditor(${p})">Check profile counts</button><label>Your handle<input id=myHandle placeholder="@username" maxlength=31 value="${esc(owner(p))}" autocapitalize=none autocorrect=off></label>
  <small>Local label only. Switch accounts before importing another list.</small>
  <button onclick="nameNet(${p})">Save handle</button>
@@ -164,7 +164,7 @@ async function addPhotos(id,button){
  if(!n)return fail('No matching pictures. Check the platform, file names and image format.')
  remember('Photos');Object.assign(data.photos??={},out);save();notify(n+' saved · '+(files.length-n)+' skipped')
 }
-let proposals=[]
+let proposals=[],pickedIdeas=new Set()
 function topicIdeas(){
  const dictionary=new Map()
  for(const x of idx.current){
@@ -175,23 +175,38 @@ function topicIdeas(){
    dictionary.set(token,votes)
   }
  }
- proposals=[]
+ proposals=[];pickedIdeas.clear()
  for(const x of idx.pending){
-  if(x.tags.length||x.a.dismissedIdeas)continue
+  if(x.a.dismissedIdeas||x.tags.length&&!x.status.startsWith("Likely")&&!x.conflict)continue
   const a=x.a,pref=rules(data,a.p),text=a.h+' '+a.name
-  const tips=new Set(classify(text,[...pref.yes,...pref.no])),repeated=[]
+  const tips=new Set([...x.y,...x.n,...classify(text,[...pref.yes,...pref.no])]),repeated=[]
   for(const token of new Set(words(text)))for(const [topic,votes] of dictionary.get(token)||[])if(votes>=2){tips.add(topic);repeated.push(token)}
   if(tips.size)proposals.push({a,tags:[...tips],why:repeated.length?'From your tags · '+repeated.join(', '):'Name and handle'})
-  if(proposals.length===25)break
  }
- modal('Suggested topics',`<p>Check these on-device suggestions before applying them. Nothing is selected automatically.</p>
- ${proposals.map(({a,tags,why},i)=>`<label class=line><input id="idea${i}" type=checkbox>${avatar(a)}<span class=grow>@${esc(a.h)}<small>${esc(why)}</small><b>${esc(tags.join(', '))}</b></span></label>`).join('')||empty('No strong suggestions','Edit account topics in Clean. Repeated keywords from your tags can improve future suggestions.')}
- ${proposals.length?'<button class=primary onclick="acceptIdeas(true)">Apply selected topics</button><button onclick="acceptIdeas(false)">Dismiss selected</button>':''}`)
+ ideaPage(0)
+}
+function ideaPage(page){
+ const start=page*25,n=proposals.length
+ modal('Suggested topics',`<p>Confirm only the topics you recognise. These suggestions are based on names, handles and your previous tags.</p>
+ ${n?`<div class=spread><button onclick="selectIdeas(${page})">${pickedIdeas.size===n?'Clear all':'Select all'}</button><b id=ideaTotal>${pickedIdeas.size} of ${n} selected</b></div>
+ ${n>25?`<div class=spread><button ${page?'':'disabled'} onclick="ideaPage(${page-1})">Previous</button><small>${start+1}–${Math.min(start+25,n)} of ${n}</small><button ${start+25>=n?'disabled':''} onclick="ideaPage(${page+1})">Next</button></div>`:''}
+ ${proposals.slice(start,start+25).map(({a,tags,why},j)=>`<label class=line><input type=checkbox ${pickedIdeas.has(j+start)?'checked':''} onchange="pickIdea(${j+start},this)">${avatar(a)}<span class=grow>@${esc(a.h)} · ${platforms[a.p]}<small>${esc(idx.map.get(a.id).status)} · ${esc(why)}</small><b>${esc(tags.join(', '))}</b></span></label>`).join('')}
+ <button class=primary onclick="acceptIdeas(true)">Apply selected topics</button><button onclick="acceptIdeas(false)">Dismiss selected</button>`:empty('No strong suggestions','You can edit topics in Clean.')}
+ <button onclick="dlg.close()">Close suggestions</button>`)
+}
+function pickIdea(i,el){
+ if(el.checked)pickedIdeas.add(i);else pickedIdeas.delete(i)
+ $('ideaTotal').textContent=pickedIdeas.size+' of '+proposals.length+' selected'
+ $('ideaTotal').previousElementSibling.textContent=pickedIdeas.size===proposals.length?'Clear all':'Select all'
+}
+function selectIdeas(page){
+ pickedIdeas=pickedIdeas.size===proposals.length?new Set():new Set(proposals.keys())
+ ideaPage(page)
 }
 function acceptIdeas(yes){
- const picked=proposals.filter((_,i)=>$('idea'+i).checked)
+ const picked=proposals.filter((_,i)=>pickedIdeas.has(i))
  if(!picked.length)return fail('Select at least one suggestion.')
  remember('Suggestions')
- for(const {a,tags} of picked)if(yes){a.t=tags.join(', ');a.confirmedTopics=true}else a.dismissedIdeas=true
+ for(const {a,tags} of picked)if(yes){a.t=[...new Set([...split(a.t||''),...tags])].join(', ');a.confirmedTopics=true}else a.dismissedIdeas=true
  logEvent(yes?'Tagged':'Dismissed suggestions',picked.map(x=>x.a.id));save()
 }

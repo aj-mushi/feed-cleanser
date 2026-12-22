@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import {api} from './server.mjs'
+import {api,backgroundRefresh} from './server.mjs'
 import {fileURLToPath} from 'node:url'
 const base=fs.existsSync('web/index.html')?'web/':fileURLToPath(new URL('.',import.meta.url))
 const read=f=>fs.readFileSync(base+f+'.js','utf8')
@@ -78,7 +78,7 @@ assert.deepEqual(scanNumbers('1.2K followers 311 following'),{})
 `)(assert)
 const origin='https://feed-cleanser-ajm-482.cherryredwood256.chatgpt.site'
 const mock=new Map(),e={BUCKET:{
- head:k=>mock.get(k),get:k=>mock.get(k),delete:keys=>keys.forEach(k=>mock.delete(k)),
+ list:async()=>({objects:[...mock.keys()].map(key=>({key}))}),head:k=>mock.get(k),get:k=>mock.get(k),delete:keys=>keys.forEach(k=>mock.delete(k)),
  put(k,b,{onlyIf:o}={}){
  if(o?.etagDoesNotMatch&&mock.has(k)||o?.etagMatches&&mock.get(k)?.etag!==o.etagMatches)return null
  const f={arrayBuffer:()=>b,etag:crypto.randomUUID()};mock.set(k,f);return f
@@ -124,10 +124,22 @@ for(const [i,n] of ['instagram','threads','tiktok','x'].entries()){
  clock+=70000;failed=true
  assert.equal((await req(n+'/refresh','test',r.link)).status,502)
  assert.equal((await readRow()).fans,105);failed=false
+ assert.equal((await req(n+'/enable','test',r.link)).status,409)
+ e.SOCIAL_CRON_ENABLED='1'
+ clock+=86400000
+ assert.equal((await backgroundRefresh(e)).updated,0)
+ assert.equal((await req(n+'/enable','test',r.link)).status,200)
+ assert.deepEqual(await backgroundRefresh(e),{updated:1,failed:0})
+ assert.ok((await readRow()).daily.length>=2)
+ assert.equal((await backgroundRefresh(e)).updated,0)
+ assert.equal((await req(n+'/disable','test',r.link)).status,200)
+ clock+=86400000
+ assert.equal((await backgroundRefresh(e)).updated,0)
+ delete e.SOCIAL_CRON_ENABLED
  assert.equal((await req(n+'/remove')).status,200)
  assert.equal((await readRow()).link,undefined)
 }
-assert.equal(refreshes,4)
+assert.equal(refreshes,8)
 globalThis.fetch=oldFetch;Date.now=oldNow
 console.log('Mock authorization, access renewal, isolation, retry safety, disconnect and screenshot tests passed')
 

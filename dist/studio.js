@@ -2,7 +2,7 @@
 function measure(d,index){
  const c=index.counts,n=index.total
  const known=n-c.unknown,scored=c.yes+c.no
- return {n,health:scored?Math.round(70*c.yes/scored+30*known/n):null,coverage:index.coverage,aligned:index.score,off:c.no,unknown:c.unknown,protected:c.manual+c.yes,review:index.pending.length,queue:c.queue}
+ return {n,classified:known,health:scored&&sufficient(n,known)?Math.round(70*c.yes/scored+30*known/n):null,coverage:index.coverage,aligned:index.score,off:c.no,unknown:c.unknown,matched:c.yes,protected:c.manual,review:index.pending.length,queue:c.queue}
 }
 function recordPoint(label){
  const m=measure(data,idx),points=data.points??=[]
@@ -13,30 +13,33 @@ function recordPoint(label){
  points.push({...m,label,metrics,at:Date.now()})
  if(points.length>181)points.splice(1,1)
 }
+function showHealth(m){return m?.health!=null&&sufficient(m.n,m.classified)}
+function healthText(m){return showHealth(m)?fmt(m.health)+' / 100':classifiedText(m.n,m.n-m.unknown)}
 function healthPanel(){
- const m=measure(data,idx),start=data.points?.[0],change=m.health!=null&&start?.health!=null?m.health-start.health:null
+ const m=measure(data,idx),start=data.points?.[0],change=showHealth(m)&&showHealth(start)?m.health-start.health:null
  return `<section class="card pulse"><div class=spread><h2>Feed health</h2><button class=subtle onclick="healthInfo()">How it works</button></div>
- <div class="line metric"><strong>${m.health??'—'}</strong><span>/ 100</span>${change?`<span class="pill ${change>0?'good':'amber'}">${change>0?'+':''}${change} since start</span>`:''}</div>
+ ${showHealth(m)?`<div class="line metric"><strong>${m.health??'—'}</strong><span>/ 100</span>${change?`<span class="pill ${change>0?'good':'amber'}">${change>0?'+':''}${change} since start</span>`:''}</div>
  <div class=track><i style="width:${m.health||0}%;background:var(--green)"></i></div>
  <div class=tri>${[['Aligned',percent(m.aligned)],['Classified',percent(m.coverage)],['Off topic',m.off]].map(([k,v])=>`<div><b>${v}</b><small>${k}</small></div>`).join('')}</div>
+`:`<h3>${healthText(m)}</h3><small>${sufficient(m.n,m.classified)?'Confirm a preference match to see health and alignment.':'Classify at least 60% of accounts to see health and alignment.'}</small>`}
  <small>${!m.n?'Import a following list to begin.':m.unknown?fmt(m.unknown)+' accounts still need topics.':!m.health&&m.health!==0?'Add preferences to see your score.':'Based on active following lists.'}</small>
  <div class="pair hint"><button class=primary onclick="batches()">Smart batches</button><button onclick="showFeedTimeline()">Timeline</button></div></section>`
 }
 function healthInfo(){
  const c=idx.counts
  modal('How feed health works',`<p>This score describes your following list. We cannot see which posts reach your feed.</p>
- <div class=mini><b>70% · Alignment</b><p>${c.yes} of ${c.yes+c.no} topic matches fit More of. More of wins overlaps.</p></div>
+ <div class=mini><b>70% · Alignment</b><p>${c.yes} of ${c.yes+c.no} topic matches fit More of. Only confirmed, one-sided matches count.</p></div>
  <div class=mini><b>30% · Coverage</b><p>${idx.total-c.unknown} of ${idx.total} accounts have a topic, a preference match or manual protection.</p></div>
- <small>Manual protection counts toward coverage only. No score appears until there is a preference match. A small sample makes the score less informative.</small>
+ <small>Manual protection counts toward coverage only. Scoring requires at least 60% classified and one confirmed preference match. Likely and conflicting matches count toward coverage only.</small>
  <button onclick="topicIdeas()">Check suggested topics</button><button onclick="prefs()">Edit workspace topics</button>`)
 }
 function showFeedTimeline(){
  const points=data.points||[],first=points[0],last=measure(data,idx)
- const rows=[['Following','n'],['Health','health'],['Protected','protected'],['Off topic','off'],['To review','review']]
+ const rows=[['Following','n'],['Health','health'],['Matched','matched'],['Protected','protected'],['Off topic','off'],['To review','review']]
  modal('Your timeline',first?`<small>Active accounts in this workspace since ${formatDate(first.at)}. Importing, switching accounts or editing topics can change these numbers.</small>
- <div class=mini><div class=compare><b>Measure</b><b>Start</b><b>Now</b></div>${rows.map(([label,k])=>`<div class=compare><span>${label}</span><b>${fmt(first[k])}</b><b>${fmt(last[k])}</b></div>`).join('')}</div>
+ <div class=mini><div class=compare><b>Measure</b><b>Start</b><b>Now</b></div>${rows.map(([label,k])=>`<div class=compare><span>${label}</span><b>${k==='health'?healthText(first):k==='protected'&&first.matched==null?'—':fmt(first[k])}</b><b>${k==='health'?healthText(last):fmt(last[k])}</b></div>`).join('')}</div>
  <div class=pair><button onclick="recordPoint('Checkpoint');persist();showFeedTimeline()">Save point</button><button class=primary onclick="shareCard()">Share card</button></div>
- <h3>Recent changes</h3>${points.slice(-25).reverse().map(x=>`<div class=spread><div class=grow><b>${esc(x.label)}</b><small>${esc(new Date(x.at).toLocaleString())} · ${fmt(x.n)} following</small></div><strong>${fmt(x.health)} / 100</strong></div>`).join('')}`:'<p>Import a list to record your starting point.</p>'+importBtn)
+ <h3>Recent changes</h3>${points.slice(-25).reverse().map(x=>`<div class=spread><div class=grow><b>${esc(x.label)}</b><small>${esc(new Date(x.at).toLocaleString())} · ${fmt(x.n)} following</small></div><strong>${healthText(x)}</strong></div>`).join('')}`:'<p>Import a list to record your starting point.</p>'+importBtn)
 }
 const setupTopics=['AI','Data analytics','Technology','Football','Gaming','Books','EA FC','Fitness','Science','Travel','Photography','Music','Business','Education','Fashion','News','Gossip','Drama','Clickbait']
 let setup
@@ -52,7 +55,7 @@ function guideStep(step){
  <div class=pair>${platforms.map((n,p)=>`<button class="${p===setup.p?'good':''}" aria-pressed="${p===setup.p}" onclick="setup.label=setupName.value;setup.p=${p};guideStep(0)">${icon(p)} ${n}</button>`).join('')}</div>
  <small>Use your export without a social password. Data stays on this device unless you choose cloud sync.</small>
  <button class=primary onclick="setup.label=setupName.value.trim()||'Personal';guideStep(1)">Choose interests</button><button onclick="dlg.close()">${data.demo?'Explore demo':'Cancel'}</button>`:
- `<small>${step===1?'Matching accounts stay out of cleanup.':'We’ll group these accounts for your review. Nothing is unfollowed automatically.'} Tap to toggle.</small>
+ `<small>${step===1?'Confirmed matches stay out of cleanup unless they also match Less of.':'We’ll group these accounts for your review. Nothing is unfollowed automatically.'} Tap to toggle.</small>
  <div class="tagset interests">${items.map((t,i)=>`<button class="${choices.includes(t)?step===1?'good':'danger':''}" aria-pressed="${choices.includes(t)}" onclick="chooseInterest(${i})">${choices.includes(t)?'✓ ':''}${esc(t)}</button>`).join('')}</div>
  <label>Custom topics<input id=customSetup placeholder="Separate with commas" onkeydown="if(event.key==='Enter')extrasSetup()"></label>
  <div class=pair><button onclick="guideStep(${step-1})">Back</button><button class=primary onclick="guideNext()">${step===1?'Next':'Save & import'}</button></div>`}`)
@@ -86,7 +89,7 @@ function buildGroups(index,network=-1){
  const pool=new Map()
  for(const x of index.pending){
   if(network>=0&&network!==x.a.p)continue
-  const title=x.n.length?'Less of · '+x.n[0]:x.status==='Later'?'Saved for later':x.tags.length?'Topic · '+x.tags[0]:x.mutual?'Mutuals without topics':interactionCount(x.a)?'Past interactions':'Needs a topic'
+  const title=x.conflict?'Review both preferences':x.n.length?'Less of · '+x.n[0]:x.status==='Later'?'Saved for later':x.tags.length?'Topic · '+x.tags[0]:x.mutual?'Mutuals without topics':interactionCount(x.a)?'Past interactions':'Needs a topic'
   if(!pool.has(title))pool.set(title,[])
   pool.get(title).push(x)
  }
@@ -94,7 +97,7 @@ function buildGroups(index,network=-1){
 }
 function batches(p=-1){
  groups=buildGroups(idx,p)
- modal('Smart batches',`<small>Grouped by topic and connection. Protected, kept and queued accounts stay out.</small>
+ modal('Smart batches',`<small>Grouped by topic and connection. Matched, protected, kept and queued accounts stay out.</small>
  <label>Platform<select onchange="batches(this.selectedIndex-1)">${opts(['All platforms',...platforms],platforms[p]||'All platforms')}</select></label>
  ${groups.map(([t,g],i)=>`<button class=spread onclick="batchView(${i})"><span class="grow clip">${esc(t)}</span><b>${g.length} ›</b></button>`).join('')||'<p>No pending accounts here.</p>'}
  <button class=good onclick="topicIdeas()">Suggested topics</button>`)
