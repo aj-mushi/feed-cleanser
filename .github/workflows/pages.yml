@@ -1,0 +1,17 @@
+# Puts the web folder online. Runs only when you press "Run workflow", so nothing goes live by accident.
+name: Publish website
+on: workflow_dispatch
+permissions: {contents: read, pages: write, id-token: write}
+concurrency: {group: pages}
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: {name: github-pages, url: '${{ steps.go.outputs.page_url }}'}
+    steps:
+      - uses: actions/checkout@v4
+      - run: grep -q "https://" web/config.js || (echo "Fill in web/config.js first" && exit 1)
+      - run: node --test tests/ai.test.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: web}
+      - id: go
+        uses: actions/deploy-pages@v4

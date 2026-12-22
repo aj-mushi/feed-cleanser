@@ -1,0 +1,21 @@
+# A nightly copy of the database, encrypted before it leaves the job because this repository is public.
+# Needs two repository secrets: SUPABASE_DB_URL (the session pooler address) and BACKUP_PASSPHRASE.
+name: Nightly backup
+on:
+  schedule: [{cron: '17 23 * * *'}]
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env: {DB: '${{ secrets.SUPABASE_DB_URL }}', PASS: '${{ secrets.BACKUP_PASSPHRASE }}'}
+    steps:
+      - name: Copy and encrypt
+        run: |
+          set -euo pipefail
+          test -n "$DB" && test -n "$PASS" || { echo "Add the two secrets first"; exit 1; }
+          docker run --rm -e DB postgres:17 sh -c 'pg_dump "$DB" --data-only --no-owner --table=auth.users --table=auth.identities --table="public.*"' \
+            | gzip | gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase-fd 3 -o backup.sql.gz.gpg 3<<<"$PASS"
+          test "$(stat -c %s backup.sql.gz.gpg)" -gt 500
+      - uses: actions/upload-artifact@v4
+        with: {name: 'backup-${{ github.run_id }}', path: backup.sql.gz.gpg, retention-days: 14}

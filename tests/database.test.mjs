@@ -1,0 +1,22 @@
+import {test} from 'node:test'; import assert from 'node:assert/strict'; import {readFileSync} from 'node:fs'; import {PGlite} from '@electric-sql/pglite';
+const A = '00000000-0000-0000-0000-00000000000a', B = '00000000-0000-0000-0000-00000000000b';
+const db = new PGlite();
+await db.exec(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key);
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.uid', true), '')::uuid $$; grant usage on schema auth, public to anon, authenticated, service_role; grant execute on function auth.uid() to anon, authenticated; create publication supabase_realtime;
+insert into auth.users values ('${A}'), ('${B}');`);
+for (const f of ['20261222073102_feed_cleanser', '20261222073225_close_guard_function']) await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'));
+const as = async (role, uid, sql, args) => { await db.exec(`reset role; select set_config('request.uid', '${uid || ''}', false); set role ${role}`); try { return (await db.query(sql, args)).rows; } finally { await db.exec('reset role'); } };
+const put = "insert into public.documents(path, body) values ($1, $2) on conflict (user_id, path) do update set body = excluded.body";
+test('people reach only their own documents', async () => {
+  await as('authenticated', A, put, ['me', {secret: 'a'}]); await as('authenticated', A, put, ['me', {secret: 'a2'}]); await as('authenticated', B, put, ['me', {secret: 'b'}]);
+  assert.deepEqual((await as('authenticated', B, 'select body from public.documents')).map(r => r.body.secret), ['b']);
+  assert.equal((await as('authenticated', B, `update public.documents set body = '{}' where user_id = '${A}' returning 1`)).length, 0);
+  assert.equal((await as('authenticated', B, `delete from public.documents where user_id = '${A}' returning 1`)).length, 0);
+  await assert.rejects(as('authenticated', B, `insert into public.documents(user_id, path, body) values ('${A}', 'a1', '{}')`), /row-level security/);
+  await assert.rejects(as('authenticated', B, `update public.documents set user_id = '${A}', path = 'a2'`), /row-level security/);
+});
+test('visitors without a login reach nothing', async () => { for (const t of ['documents', 'known_accounts', 'ai_usage']) await assert.rejects(as('anon', '', `select * from public.${t}`), /permission denied/); await assert.rejects(as('anon', '', 'select public.delete_my_account()'), /permission denied/); });
+test('people cannot touch the shared memory or their allowance', async () => { for (const t of ['known_accounts', 'ai_usage']) await assert.rejects(as('authenticated', A, `select * from public.${t}`), /permission denied/); await assert.rejects(as('authenticated', A, `select public.take_ai_turn('${A}', 9)`), /permission denied/); });
+test('only known paths and sensible sizes are stored', async () => { await assert.rejects(as('authenticated', A, put, ['../x', {}]), /check constraint/); await assert.rejects(as('authenticated', A, put, ['a1', {s: 'x'.repeat(400001)}]), /check constraint/); await as('authenticated', A, put, ['vault/p1797920040837-0', {s: 'x'}]); });
+test('the daily allowance stops at the limit', async () => { const r = []; for (let i = 0; i < 4; i++) r.push((await as('service_role', '', `select public.take_ai_turn('${A}', 3) as ok`))[0].ok); assert.deepEqual(r, [true, true, true, false]); });
+test('deleting an account removes everything of theirs and nothing else', async () => { await as('authenticated', A, 'select public.delete_my_account()'); assert.deepEqual((await db.query('select user_id from public.documents')).rows.map(r => r.user_id), [B]); assert.equal((await db.query(`select * from auth.users`)).rows.length, 1); assert.equal((await db.query('select * from public.ai_usage')).rows.length, 0); });
