@@ -6,11 +6,21 @@ const $ = id => document.getElementById(id), cfg = window.FEED_CLEANSER || {}, r
 const sb = ready ? supabase.createClient(cfg.url, cfg.key, {auth: {flowType: 'pkce'}}) : null;
 let who = null;
 
+// ---------- A copy on this device ----------
+// Lets the app open without a connection. Signing out or deleting the account removes it.
+const local = {
+  open: () => new Promise((ok, no) => { const r = indexedDB.open('feed-cleanser', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = no; }),
+  async run(mode, f) { const db = await this.open(); try { return await new Promise((ok, no) => { const t = db.transaction('kv', mode), q = f(t.objectStore('kv')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = no; }); } finally { db.close(); } },
+  get(k) { return this.run('readonly', s => s.get(k)).catch(() => undefined); }, put(k, v) { return this.run('readwrite', s => s.put(v, k)).catch(() => {}); }, clear() { try { localStorage.removeItem('fc-user'); } catch {} return this.run('readwrite', s => s.clear()).catch(() => {}); }
+};
+const offlineError = e => !navigator.onLine || e?.name === 'AuthRetryableFetchError';
+
 // ---------- Private storage ----------
 function storage(id) {
   const mem = new Map(), heard = new Set(); let live = false, last = '';
   const snap = (path, b) => ({id: path, exists: b !== undefined, data: () => b, metadata: {fromCache: false, hasPendingWrites: false}});
-  const tell = () => { if (live) for (const f of heard) f({docs: [...mem].map(([k, b]) => snap(k, b)), metadata: {fromCache: false}}); };
+  let copyT; const copy = () => { clearTimeout(copyT); copyT = setTimeout(() => local.put('docs:' + id, Object.fromEntries(mem)), 700); };
+  const tell = () => { if (live) copy(); if (live) for (const f of heard) f({docs: [...mem].map(([k, b]) => snap(k, b)), metadata: {fromCache: false}}); };
   const table = () => sb.from('documents'), fail = e => { throw {code: 'unavailable', message: e.message}; };
   const doc = path => ({
     id: path,
@@ -27,8 +37,10 @@ function storage(id) {
     const first = !live; live = true; if (first || data.length) tell(); return true;
   }
   let soon; const later = () => { clearTimeout(soon); soon = setTimeout(pull, 600); };
-  return {doc, onSnapshot(f) {
+  return {doc, stash: o => local.put('edits:' + id, Object.keys(o).length ? o : null), async onSnapshot(f) {
     heard.add(f); if (live) return tell();
+    const [saved, edits] = await Promise.all([local.get('docs:' + id), local.get('edits:' + id)]);
+    if (saved) f({docs: Object.entries(saved).map(([k, b]) => snap(k, b)), metadata: {fromCache: true, stash: edits}});
     const go = async () => { if (!await pull()) setTimeout(go, 5000); }; go();
     sb.channel('docs').on('postgres_changes', {event: '*', schema: 'public', table: 'documents', filter: 'user_id=eq.' + id}, later).subscribe();
     addEventListener('visibilitychange', () => document.visibilityState === 'visible' && pull()); addEventListener('online', pull);
@@ -64,7 +76,7 @@ window.claude = {use: async name => parts[name]?.() || null};
 const msg = (t, bad) => { $('gateMsg').textContent = t; $('gateMsg').className = bad ? 'gerr' : ''; };
 const busy = (b, on) => { b.disabled = on; };
 function open(user) {
-  who = user; document.body.classList.remove('gated'); $('gate').hidden = true; $('main').inert = $('bar').inert = false;
+  who = user; if (user) try { localStorage.setItem('fc-user', JSON.stringify({id: user.id, email: user.email, user_metadata: {full_name: first(user)}})); } catch {} document.body.classList.remove('gated'); $('gate').hidden = true; $('main').inert = $('bar').inert = false;
   $('acctOut').hidden = !!user; $('acctIn').hidden = !user; if (user) $('acctWho').textContent = 'Signed in as ' + (user.email || first(user));
   $('signinTop').hidden = !!user;
   for (const s of ['core.js', 'sample.js', 'shots.js', 'app.js']) { const e = document.createElement('script'); e.src = s; e.async = false; document.body.append(e); }
@@ -78,16 +90,19 @@ $('gCode').onsubmit = async e => { e.preventDefault(); const b = $('gCheck'); bu
 $('gBack').onclick = () => { $('gCode').hidden = true; $('gMail').hidden = false; msg(''); };
 $('gLook').onclick = () => open(null);
 for (const id of ['signinTop', 'signinBox']) $(id).onclick = () => location.reload();
-$('signOut').onclick = async e => { busy(e.currentTarget, true); await sb.auth.signOut({scope: 'local'}); location.reload(); };
+$('signOut').onclick = async e => { busy(e.currentTarget, true); await sb.auth.signOut({scope: 'local'}); await local.clear(); location.reload(); };
 $('delAsk').onclick = () => { $('delAsk').hidden = true; $('delBox').hidden = false; };
 $('delNo').onclick = () => { $('delAsk').hidden = false; $('delBox').hidden = true; };
-$('delYes').onclick = async e => { const b = e.currentTarget; busy(b, true); const {error} = await sb.rpc('delete_my_account'); if (error) { busy(b, false); $('delMsg').textContent = 'Your account could not be deleted. Nothing was removed. Try again.'; return; } await sb.auth.signOut({scope: 'local'}).catch(() => {}); location.reload(); };
+$('delYes').onclick = async e => { const b = e.currentTarget; busy(b, true); const {error} = await sb.rpc('delete_my_account'); if (error) { busy(b, false); $('delMsg').textContent = 'Your account could not be deleted. Nothing was removed. Try again.'; return; } await sb.auth.signOut({scope: 'local'}).catch(() => {}); await local.clear(); location.reload(); };
 
 (async () => {
   try { const l = JSON.parse(localStorage.getItem('fc-look')); if (l?.theme && l.theme !== 'auto') document.documentElement.dataset.look = l.theme; } catch {}
   if (!sb) { $('gIn').hidden = true; $('gateLoad').hidden = true; $('gLook').hidden = false; return msg('Sign-in is not connected yet. You can still look around with sample accounts.'); }
-  const {data: {session}} = await sb.auth.getSession(); $('gateLoad').hidden = true;
+  const {data: {session}, error} = await sb.auth.getSession(); $('gateLoad').hidden = true;
   if (session) return open(session.user);
+  // The login needs a connection to renew. Without one, open the copy on this device for the person who was signed in.
+  let before; try { before = JSON.parse(localStorage.getItem('fc-user')); } catch {}
+  if (before && offlineError(error)) return open(before);
   // Offer Google only once it is switched on in Supabase.
   const google = await fetch(cfg.url + '/auth/v1/settings', {headers: {apikey: cfg.key}, signal: AbortSignal.timeout(2500)}).then(r => r.json()).then(x => x.external?.google !== false).catch(() => true);
   $('gGoogle').hidden = $('gOr').hidden = !google;

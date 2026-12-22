@@ -84,3 +84,9 @@ test('FC-07 JSON, HTML, CSV and TXT all read the same accounts', () => {
 });
 test('FC-07 the same username on two platforms stays separate', () => { const acc = new Map(); for (const p of ['ig', 'tt']) applyImport(acc, p, mergeReads([readText('following.txt', 'same.name', p)]), true, 1); acc.get('ig:same.name').pr = 1; assert.equal(acc.size, 2); assert.ok(!acc.get('tt:same.name').pr); });
 test('FC-07 malformed files are refused', async () => { assert.throws(() => readText('following.json', '{"relationships_following": [', 'ig'), /not readable JSON/); await assert.rejects(readZip(new Blob(['not a zip']), 'ig'), /could not be opened/); await assert.rejects(readZip(zip([['notes.json', '[]']]), 'ig'), /No Instagram following list/); });
+test('FC-11 edits from two devices join field by field, and this device wins a real clash', () => {
+  const {mergeDoc, merge3} = core, base = {rows: [A('a', {d: ''}), A('b'), A('c')]};
+  const mine = {rows: [A('a', {d: 'queue'}), A('b', {pr: 1})]}, theirs = {rows: [A('a', {d: '', t: ['AI']}), A('b'), A('c'), A('d')]};
+  const out = Object.fromEntries(mergeDoc(base, mine, theirs).rows.map(a => [a.h, a])); assert.deepEqual(Object.keys(out).sort(), ['a', 'b', 'd'], 'removed here stays removed, added there arrives');
+  assert.deepEqual([out.a.d, out.a.t, out.b.pr], ['queue', ['AI'], 1]); assert.deepEqual(merge3({w: {AI: 1}}, {w: {AI: -1}}, {w: {AI: 1, Food: 1}}), {w: {AI: -1, Food: 1}}); assert.equal(merge3({x: 1}, {x: 2}, {x: 3}).x, 2); assert.deepEqual(mergeDoc(null, {rows: [A('m')]}, {rows: [A('t')]}).rows.map(a => a.h).sort(), ['m', 't']);
+});

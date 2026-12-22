@@ -55,6 +55,7 @@ See who you follow on Instagram, TikTok, X and Threads, and keep the feed you wa
 npm install --no-save @electric-sql/pglite
 node --test
 python3 tests/browser/priority1.py   # needs: pip install playwright && playwright install chromium
+npm install --no-save axe-core && python3 tests/browser/priority2.py
 ```
 
 To check that backups can be opened, run **Test the newest backup** from the Actions tab. It restores into a throwaway database and prints row counts only.
