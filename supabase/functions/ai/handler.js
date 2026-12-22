@@ -44,9 +44,10 @@ async function askGroq(prompt, d) {
   return {failed: true, busy, wait};
 }
 async function ask(prompt, d, user) {
-  if (!await d.takeTurn(user, Number(d.env.DAILY_LIMIT) || 60)) throw new Bad('daily_limit', 429);
+  if (!await d.takeTurn(user, Number(d.env.DAILY_LIMIT) || 90)) throw new Bad('daily_limit', 429);
   const out = await askGroq(prompt, d);
   if (!out) throw new Bad('not_set_up', 503);
+  if (out.failed && out.busy) await d.giveBack(user).catch(() => {}); // Waiting for Groq is not the person's fault.
   if (out.failed) throw new Bad(out.busy ? 'busy' : 'ai_failed', out.busy ? 429 : 502, {wait: out.wait || 0});
   return out;
 }

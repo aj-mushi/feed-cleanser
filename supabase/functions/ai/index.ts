@@ -15,6 +15,7 @@ Deno.serve((req) => serveAi(req, {
   log: (...x: unknown[]) => console.error(...x),
   user: async (token: string) => token ? (await admin.auth.getUser(token)).data.user?.id ?? null : null,
   takeTurn: async (user: string, limit: number) => must(await admin.rpc("take_ai_turn", { p_user: user, p_limit: limit })),
+  giveBack: async (user: string) => { must(await admin.rpc("give_back_ai_turn", { p_user: user })); },
   // Read again after 120 days, because accounts change.
   known: async (rows: { p: string; h: string }[]) => {
     const since = new Date(Date.now() - 120 * 864e5).toISOString();
