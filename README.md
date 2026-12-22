@@ -28,7 +28,7 @@ See who you follow on Instagram, TikTok, X and Threads, and keep the feed you wa
    ```
    GROQ_API_KEY=
    ALLOWED_ORIGINS=https://YOUR-NAME.github.io
-   DAILY_LIMIT=60
+   DAILY_LIMIT=90
    ```
 7. **Email codes.** Supabase's own email sender is for testing: 2 an hour, and only to your team. Add an email service under Authentication, SMTP. Then put `{{ .Token }}` in the Magic Link and Confirm signup templates so people get a code.
 8. **Publish.** In GitHub, Settings, Pages, choose GitHub Actions. Then run **Publish website** from the Actions tab. GitHub shows it there once this branch is merged into `main`.
@@ -40,7 +40,7 @@ See who you follow on Instagram, TikTok, X and Threads, and keep the feed you wa
 |---|---|---|
 | `GROQ_MODELS` | `openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b` | Tried in this order. Each has its own free allowance. |
 | `ALLOWED_ORIGINS` | `https://aj-mushi.github.io` | The only website that may use the AI server. |
-| `DAILY_LIMIT` | `60` | AI requests per person per day. One request reads up to 25 accounts. |
+| `DAILY_LIMIT` | `90` | AI requests per person per day. One request reads up to 25 accounts. Waits for a busy AI do not count. Lower this before inviting others. |
 
 ## Before inviting the public
 
