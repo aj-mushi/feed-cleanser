@@ -1,6 +1,6 @@
-const tzHandles=['bbcswahili','millardayo','cloudsfmtz','azamtvtz','yangasc']
+const tzHandles=['simbasctanzania','rayvanny','diamondplatnumz','wasafifm','bbcswahili','millardayo','cloudsfmtz','azamtvtz','yangasc']
 const africaHandles=['cnnafrica','natgeoafrica','africacdc','worldbankafrica','bbcafrica']
-const personalHandles=['mkbhd','chrisburkard','jamesclear','serenawilliams','billgates','andrewyng','paulg','zuck','ylecun','satyanadella','sama','karpathy','jack','millardayo']
+const personalHandles=['rayvanny','diamondplatnumz','mkbhd','chrisburkard','jamesclear','serenawilliams','billgates','andrewyng','paulg','zuck','ylecun','satyanadella','sama','karpathy','jack','millardayo']
 function locationInfo(a){
  const h=a.h.toLowerCase(),tz=tzHandles.includes(h),africa=tz||africaHandles.includes(h)
  return {tz,africa,lang:tz?'Swahili':'English',person:personalHandles.includes(h)}
@@ -36,8 +36,8 @@ function recommend(){
  for(const a of seed){
   if(idx.map.has(a.id)||data.history[a.id]||discovery.p>=0&&a.p!==discovery.p)continue
   const w=mixes[a.p],pref=rules(data,a.p),loc=locationInfo(a),y=match(a,pref.yes,true),n=match(a,pref.no,false)
-  if(![a.name,a.h,a.t,...y].join(' ').toLowerCase().includes(q.replace(/^@/,'')))continue
-  if(!y.length&&n.length)continue
+  if(!split(a.t).some(t=>keyOf(t)===keyOf(q))&&![a.name,a.h,a.t,...y].join(' ').toLowerCase().includes(q.replace(/^@/,'')))continue
+  if(n.length&&discovery.filter==='Top matches')continue
   const options=[y.length||q,true,loc.tz,loc.africa,!loc.africa,loc.lang==='English',loc.lang==='Swahili',/Education|Science|analytics|Research/.test(a.t),['andrewyng','karpathy','ylecun','paulg','chrisburkard','mkbhd','jamesclear'].includes(a.h.toLowerCase()),loc.person,!idx.pos.has(keyOf(split(a.t)[0]))]
   if(!options[discoveryOptions.indexOf(discovery.filter)])continue
   const gaps=w.filter(x=>y.includes(x.t)).sort((a,b)=>b.w-b.actual-a.w+a.actual)
@@ -66,8 +66,8 @@ function weekly(){
 }
 function insights(){
  const last=data.lastDiff,months=Object.entries(data.audits).sort().reverse()
- main.innerHTML=intro('Insights','<button class=primary onclick="shareCard()">Share card</button>')+`<div class=columns><div class=stack>${healthPanel()}${countsPanel()}${data.instagram?snapshotCard():''}${weekly()}
- <div class=card><div class=spread><h2>Monthly snapshots</h2><button class=subtle onclick="refreshMonth()">Update</button></div>${months.map(([m,s])=>`<div class="spread stat"><strong>${esc(m)}</strong><small>${fmt(s.total)} following · ${percent(s.score)} aligned</small></div>`).join('')}<small class=hint>Saved on your first visit each month. Update to capture this month’s latest totals.</small></div>
+ main.innerHTML=intro('Insights','<button class=primary onclick="shareCard()">Share card</button>')+`<div class=columns><div class=stack>${countsPanel()}${trendPanel()}${healthPanel()}${networks()}${data.instagram?snapshotCard():''}${weekly()}
+ <div class=card><div class=spread><h2>Monthly snapshots</h2><button class=subtle onclick="refreshMonth()">Update</button></div>${months.map(([m,s])=>`<div class="spread stat"><strong>${esc(m)}</strong><small>${fmt(s.total)} following · ${alignmentText(s)}</small></div>`).join('')}<small class=hint>Saved on your first visit each month. Update to capture this month’s latest totals.</small></div>
  <div class=card><div class=spread><h2>Activity</h2>${undoState?'<button onclick="undo()">Undo last change</button>':''}</div>
  ${data.events.slice(0,12).map(e=>`<div class="spread stat"><span>${esc(e.label)} ${e.ids.length||''}</span><small>${formatDate(e.ts)}</small></div>`).join('')||'<p class=hint>No recent activity.</p>'}
  <button class="wide hint" onclick="historyDialog()">Review decisions</button></div></div>
@@ -83,7 +83,7 @@ function connectionList(){
  const ids=new Set(idx.current.filter(x=>x.a.p===0).map(x=>x.a.h.toLowerCase()))
  modal('Instagram connections',`<button onclick="seeGroup('Mutual')">View mutuals</button><button onclick="seeGroup('Not mutual')">View following only</button><details><summary>Followers only</summary><small>${data.followers.filter(h=>!ids.has(h)).map(h=>'@'+esc(h)).join(', ')||'None'}</small></details>`)
 }
-function seeGroup(t){resetFilters();data.filter.type=t;data.filter.p=0;go(1)}
+function seeGroup(t){resetFilters();data.filter.type=t;if(['Mutual','Not mutual'].includes(t))data.filter.p=0;go(1)}
 function historyDialog(limit=50){
  const items=Object.values(data.history).filter(validAccount).reverse()
  modal('Decisions',`<p>Clearing a decision affects this app only.</p>${items.slice(0,limit).map(a=>`<div class=spread><span class=clip>@${a.h}<small>${esc(a.decision)} · ${platforms[a.p]}</small></span><button onclick="undoDecision('${a.id}')">Clear</button></div>`).join('')||'No decisions yet.'}${items.length>limit?`<button onclick="historyDialog(${limit+50})">Load more</button>`:''}`)

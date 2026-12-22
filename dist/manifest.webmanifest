@@ -1,1 +1,1 @@
-{"name":"Feed Cleanser","short_name":"Cleanser","display":"standalone","start_url":"./","background_color":"#f6f8fa","theme_color":"#102336","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png"}]}
+{"name":"Feed Cleanser","short_name":"Cleanser","display":"standalone","start_url":"./","background_color":"#f6f8fa","theme_color":"#f6f6fb","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png"}]}

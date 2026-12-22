@@ -1,5 +1,6 @@
 let vaultRev=''
 async function cloudDialog(){
+ if(reviewer)return modal('Reviewer mode','<p>Try the sample accounts here. Open your regular workspace for imports, backups and account settings.</p><a class=primary href="/">Open app</a>')
  if(liveSync)return modal('Automatic sync',`<b id=syncNote>${esc(liveSync.status)}</b><p>This workspace saves changes while this tab stays open. Return to Home to receive updates. Reopening the app requires unlocking sync again.</p><button onclick="endSync();dlg.close();notify('Automatic sync off')">Stop automatic sync</button>`)
  modal('Encrypted sync','<p id=sessionState>Checking sign-in…</p>')
  const marker=$('sessionState')

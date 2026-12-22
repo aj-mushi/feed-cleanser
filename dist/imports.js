@@ -4,7 +4,7 @@ let prefP=-1
 function prefs(p=-1){
  prefP=p
  drafts=[...['yes','no'].map(k=>[...rules(data,p)[k]])]
- modal(p<0?'Workspace topics':platforms[p]+' topics','<div class=editor><p>More of wins. '+(p<0?'Platforms with custom topics keep their own preferences.':'These topics replace workspace defaults on this platform.')+'</p>'+
+ modal(p<0?'Workspace topics':platforms[p]+' topics','<div class=editor><p>Overlapping matches go to review. '+(p<0?'Platforms with custom topics keep their own preferences.':'These topics replace workspace defaults on this platform.')+'</p>'+
  ['More of','Less of'].map((name,i)=>'<section><b>'+name+'</b><div class=tagset id="group'+i+'"></div><div class=compose><textarea rows=1 aria-label="'+name+'" id="entry'+i+'" placeholder="Type a topic" enterkeyhint="done" onkeydown="enterTag(event,'+i+')" oninput="resizeTag(this)"></textarea><button onclick="appendTags('+i+')">Add</button></div><div id="suggest'+i+'" class=tagset></div></section>').join('')+
  '<small>Add with Return or commas. Tap × to remove.</small><div class=stickySave><small role=status id=impact></small><button class=primary onclick="applyTags()">Save preferences</button></div></div>')
  paintTags()
@@ -35,15 +35,15 @@ function paintTags(){
   document.getElementById('suggest'+i).innerHTML=suggestions.map((t,j)=>[t,j]).filter(([t])=>!drafts.flat().some(x=>keyOf(x)===keyOf(t))).sort((a,b)=>i?b[1]-a[1]:a[1]-b[1]).slice(0,3).map(([t,j])=>'<button onclick="appendTags('+i+',suggestions['+j+'])">+ '+t+'</button>').join('')
  })
  const conflict=drafts[1].some(t=>drafts[0].some(x=>keyOf(x)===keyOf(t)))
- const total=following().filter(a=>(prefP<0?!data.rules?.[a.p]:a.p===prefP)&&data.history[a.id]?.decision!=="Unfollowed"&&!data.locks[a.id]&&match(a,drafts[0],true).length).length
- impact.textContent=total+' automatically protected by More of'+(conflict?' · Duplicate topics stay in More of.':'')
+ const total=following().filter(a=>(prefP<0?!data.rules?.[a.p]:a.p===prefP)&&data.history[a.id]?.decision!=="Unfollowed"&&!data.locks[a.id]&&assess(a,{yes:drafts[0],no:drafts[1]}).auto).length
+ impact.textContent=total+' automatically protected by More of'+(conflict?' · Duplicate topics go to review.':'')
 }
 function applyTags(){
  appendTags(0,'',false);appendTags(1,'',false)
  remember('Preferences')
  const target=prefP<0?data:((data.rules??={})[prefP]??={targets:{...data.targets}})
  target.yes=drafts[0]
- target.no=drafts[1].filter(t=>!target.yes.some(x=>keyOf(x)===keyOf(t)))
+ target.no=drafts[1]
  save()
 }
 function igChange(){
@@ -91,15 +91,16 @@ async function loadCounts(input,i){
  }catch(e){fail(e.message)}finally{btn.disabled=false}
 }
 function importer(platform=0){
+ if(reviewer)return modal('Reviewer mode','<p>Try the sample accounts here. Open your regular workspace for imports, backups and account settings.</p><a class=primary href="/">Open app</a>')
  modal('Import accounts',`<p>Import into <b>${esc(data.label)}</b>. Read locally. Cloud backup is optional. ${data.demo?'Your first following list replaces the sample accounts.':''}</p>
  <label>Platform<select id=network onchange="fileGuide()">${platforms.map(x=>'<option>'+x+'</option>').join('')}</select></label>
- <small id=guide></small><input id=filesPick type=file multiple aria-label="Select export files">
+ <details id=igGuide><summary>How to get your Instagram export</summary><ol><li>In Instagram, open your profile menu and choose Accounts Center.</li><li>Go to Your information and permissions, then Export your information.</li><li>Choose Create export, your Instagram profile and Export to device.</li><li>Choose Followers and following only, All time and JSON. Start the export.</li><li>When it’s ready, download the ZIP to Files. Select it below without unzipping.</li></ol><small>Menu wording may vary. Keep your ZIP private.</small></details><small id=guide></small><input id=filesPick type=file multiple aria-label="Select export files">
  <details><summary>Paste a list instead</summary><textarea id=handles rows=4 aria-label="Handles" placeholder="@username, Football&#10;@anothername, AI"></textarea><small>One handle per line. Include optional topics after commas.</small></details>
  <button class=primary id=previewBtn onclick="previewImport()">Preview import</button>`)
  network.selectedIndex=platform;fileGuide()
 }
 function fileGuide(){
- filesPick.value=''
+ $('igGuide').hidden=network.selectedIndex!==0;filesPick.value=''
  const p=network.selectedIndex
  filesPick.accept=(p===0?'.zip,.html,.htm,':'')+'.json,.csv,.txt,.jpg,.jpeg,.png,.webp'
  guide.textContent=p===0?'Select the Instagram ZIP or following.json, following.html and all followers_*.json files. Include pending requests and likes for extra context. CSV and TXT also work.':p===2?'Select TikTok following JSON or a CSV or TXT handle list.':'Select a username JSON, CSV or TXT handle list.'
@@ -171,5 +172,6 @@ function commitImport(){
  logEvent('Imported '+platforms[p]+' · '+added.length+' new'+(full?' · '+gone.length+' absent':''))
  resetFilters();page=0;chosen.clear();preview=null;save()
  if(!data.audits[dayKey().slice(0,7)]?.total)data.audits[dayKey().slice(0,7)]=snapshotData();persist();notify('Import saved · '+added.length+' new accounts')
+ if(r.records.length)topicIdeas()
 }
 

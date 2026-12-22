@@ -16,7 +16,7 @@ const compact=s=>normalizeTopic(s).replaceAll(' ','')
 const synonyms=new Map()
 for(const group of [
  ['AI','A.I.','artificial intelligence ai','ai artificial intelligence','Artificial intelligence','Artificial intelligence (AI)','AI (Artificial Intelligence)'],
- ['Football','Soccer'],['Technology','Tech'],['Data analytics','Data analysis'],
+ ['Football','Soccer','Mpira wa miguu','Soka'],['Gossip','Udaku'],['Sports','Michezo'],['News','Habari'],['Music','Muziki'],['Books','Reading','Vitabu'],['Technology','Tech','Teknolojia'],['Technology','Tech'],['Data analytics','Data analysis'],
  ['Books','Reading'],['Gaming','Video games'],['EA FC','EA Sports FC','EAFC']
 ])for(const t of group)synonyms.set(normalizeTopic(t),normalizeTopic(group[0]))
 const keyOf=s=>synonyms.get(normalizeTopic(s))||normalizeTopic(s)
@@ -24,6 +24,8 @@ const knownTopics=new Map()
 function register(tags,handles){
  for(const h of handles.split(' '))knownTopics.set(h,split(tags).map(keyOf))
 }
+register('Gossip','udakuspecial')
+register('Football,Sports','simbasctanzania')
 register('AI,ChatGPT,OpenAI','chatgpt chatgptapp chatgptopenai openai openaichatgpt openaiinc chatgptofficial openaiofficial')
 register('AI,Claude,Anthropic','claude claudeai claudeapp claudeanthropic claudeaianthropic anthropic anthropicai anthropicclaude claudeofficial claudeaiapp claudeappai claudeaibyanthropic claudebyanthropic')
 register('AI,Google Gemini,Gemini','googlegemini googlegeminiapp googlegeminiai geminiapp geminiai geminibygoogle geminigoogle')
@@ -37,39 +39,52 @@ const directory=new Map(seed.map(a=>[a.id,a.t]))
 const memo=new WeakMap()
 function evidence(a){
  const cached=memo.get(a)
- if(cached&&cached.original===a.t)return cached
- const tags=new Set(split(a.t).map(keyOf))
+ if(cached&&cached.original===a.t&&cached.h===a.h&&cached.name===a.name&&cached.category===a.category)return cached
+ const tags=new Set([...split(a.t||''),...split(directory.get(a.id)||'')].map(keyOf)),phrases=[]
  const inferred=new Set(split(directory.get(a.id)||'').map(keyOf))
- for(const label of [a.h,a.name,a.category||"",...split(a.t)]){
+ for(const label of [a.h,a.name,a.category||""]){
   const id=compact(label)
+  const phrase=' '+words(label).join(' ')+' ';phrases.push(phrase)
+  for(const [term,topic] of phrasesToMatch)if(phrase.includes(term))inferred.add(topic)
   for(const t of knownTopics.get(id)||[])inferred.add(t)
-  const words=normalizeTopic(label).split(' ')
-  for(const word of words)if(word.length>=3||word==='ai')inferred.add(keyOf(word))
-  if(words.some(word=>['openai','chatgpt','claudeai','anthropic','geminiapp','googlegemini'].includes(word)))inferred.add('ai')
+  const tokens=phrase.trim().split(" ")
+  for(const word of tokens)if(word.length>=3||word==='ai')inferred.add(keyOf(word))
+  if(tokens.some(word=>['openai','chatgpt','claudeai','anthropic','geminiapp','googlegemini'].includes(word)))inferred.add('ai')
   if(['machinelearning','generativeai','genai','aitools','deeplearning','largelanguagemodels','artificialintelligence'].includes(id))inferred.add('ai')
  }
- for(const t of [...tags,...inferred, ...split(directory.get(a.id)||""),a.h,a.name])for(const parent of parents.get(compact(t))||[])inferred.add(parent)
- const record={tags,inferred,original:a.t,handle:compact(a.h),name:compact(a.name)}
+ for(const t of [...inferred,a.h,a.name])for(const parent of parents.get(compact(t))||[])inferred.add(parent)
+ const record={tags,inferred,original:a.t,h:a.h,name:a.name,category:a.category,phrases}
  memo.set(a,record)
  return record
 }
-function match(a,terms,positive=terms===data.yes){
+function match(a,terms){
  const e=evidence(a)
  return terms.filter(t=>{
-  const [key,clean]=prefInfo(t)
-  if(!key)return false
-  if(e.tags.has(key))return true
-  if(!positive)return false
-
-  return e.inferred.has(key)||clean===e.handle||clean===e.name
+  const [key,clean,phrase]=prefInfo(t)
+  return key&&(e.tags.has(key)||e.inferred.has(key)||clean===compact(a.h)||clean===compact(a.name)||phrase&&e.phrases.some(s=>s.includes(phrase)))
  })
+}
+function assess(a,pref){
+ const tags=evidence(a).tags,y=match(a,pref.yes),n=match(a,pref.no)
+ const both=!!(y.length&&n.length),direct=t=>tags.has(keyOf(t))
+ const auto=!both&&y.some(direct),off=!both&&n.some(direct)
+ const label=both?'Review':auto?'Matched':off?'Off topic':y.length?'Likely match':n.length?'Likely off topic':tags.size?'Review':'Unknown'
+ const describe=t=>t+(direct(t)?' (confirmed)':' (likely)')
+ const reason=[y.length?'More of · '+y.map(describe).join(', '):'',n.length?'Less of · '+n.map(describe).join(', '):''].filter(Boolean).join(' · ')
+ return {y,n,both,auto,off,label,reason}
 }
 function verdict(a){
  if(data.locks[a.id])return 'Protected'
- if(match(a,rules(data,a.p).yes,true).length)return 'Keep'
- return match(a,rules(data,a.p).no,false).length?'Unfollow':'Review'
+ const m=assess(a,rules(data,a.p))
+ return m.auto?'Keep':m.off?'Unfollow':'Review'
 }
-const safe=a=>!!data.locks[a.id]||match(a,rules(data,a.p).yes,true).length>0
+const safe=a=>!!data.locks[a.id]||assess(a,rules(data,a.p)).auto
+function classifiedText(n,k){return fmt(k)+' of '+fmt(n)+' classified'}
+function sufficient(n,k){return n>0&&k*5>=n*3}
+function alignmentText(s){
+ const n=s.total,k=s.classified??(s.coverage==null?null:Math.round(n*s.coverage/100))
+ return sufficient(n,s.classified)&&s.score!=null?percent(s.score)+' aligned':k==null?'Classification unavailable':classifiedText(n,k)
+}
 
 // Topic directory revision 4.1. Only positive preferences expand to related concepts.
 const relationships={
@@ -83,6 +98,7 @@ const relationships={
  'Fitness':['workouts','running','yoga','sport training'], 'Photography':['street photography','photographer','portraits']
 }
 const extra=[
+ [0,'simbasctanzania','Simba Sports Club','Football, Sports'],[0,'rayvanny','Rayvanny','Music'],[0,'diamondplatnumz','Diamond Platnumz','Music'],[0,'wasafifm','Wasafi FM','Music, Entertainment'],
  [0,'openai','OpenAI','AI, Technology'],[3,'AnthropicAI','Anthropic','AI, Research'],[3,'GoogleAI','Google AI','AI, Research'],[3,'huggingface','Hugging Face','AI, Technology'],
  [0,'bbcnews','BBC News','News'],[0,'bbcswahili','BBC Swahili','News, Education'],[0,'millardayo','Millard Ayo','News, Entertainment'],[0,'cloudsfmtz','Clouds FM','Music, Entertainment'],[0,'azamtvtz','Azam TV','Football, Sports'],[0,'simsc','Simba SC','Football'],[0,'yangasc','Young Africans SC','Football'],[0,'n.tanzania','Tanzania','Travel'],[0,'cnnafrica','CNN Africa','News'],[0,'natgeoafrica','National Geographic Africa','Nature, Photography'],[3,'AfricaCDC','Africa CDC','Health, Science'],[3,'WorldBankAfrica','World Bank Africa','Data analytics, Research'],[3,'BBCAfrica','BBC Africa','News'],[3,'MicrosoftPowerBI','Microsoft Power BI','Data analytics, Technology'],[3,'freeCodeCamp','freeCodeCamp','Programming, Education'],[0,'marquesbrownlee','Marques Brownlee','Technology'],[0,'chrisburkard','Chris Burkard','Photography, Travel'],[0,'jamesclear','James Clear','Books, Personal development'],[0,'serenawilliams','Serena Williams','Sports, Fitness'],[3,'satyanadella','Satya Nadella','Leadership, Technology'],[3,'sama','Sam Altman','AI, Entrepreneurship'],[3,'ylecun','Yann LeCun','AI, Research'],[3,'karpathy','Andrej Karpathy','AI, Education'],[3,'jack','Jack Dorsey','Entrepreneurship, Technology'],[0,'duolingo','Duolingo','Education'],[2,'natgeo','National Geographic','Travel, Photography'],[1,'natgeotravel','National Geographic Travel','Travel']
 ]
@@ -100,6 +116,7 @@ const byId=new Map(seed.map(x=>[x.id,x]))
 for(const [id,t] of directory)if(id.startsWith('0-')&&!byId.has(id)){
  const h=id.slice(2);byId.set(id,account(0,h,({chatgpt:'ChatGPT',claudeai:'Claude',googlegemini:'Google Gemini',googledeepmind:'Google DeepMind'})[h]||h,t))
 }
+const phrasesToMatch=Object.entries(relationships).flatMap(([topic,terms])=>terms.filter(t=>t.includes(' ')).map(t=>[' '+t+' ',keyOf(topic)]))
 const parents=new Map()
 for(const [topic,terms] of Object.entries(relationships))for(const term of terms){
  const k=compact(term)
@@ -108,7 +125,7 @@ for(const [topic,terms] of Object.entries(relationships))for(const term of terms
 }
 const normCache=new Map()
 function prefInfo(t){
- if(!normCache.has(t))normCache.set(t,[keyOf(t),compact(t)])
+ if(!normCache.has(t))normCache.set(t,[keyOf(t),compact(t),words(t).length?' '+words(t).join(' ')+' ':''])
  return normCache.get(t)
 }
 const fmt=n=>n==null?'—':n.toLocaleString()
@@ -119,34 +136,37 @@ const pct=(n,total)=>total?Math.round(n*100/total):null
 const percent=n=>n==null?'—':n+'%'
 function makeIndex(d){
  const map=new Map(),queue=new Set(d.queue),fans=new Set(d.followers||[]),pos=new Map(),prior=new Set(d.lastDiff?.added||[])
- const counts={yes:0,no:0,unknown:0,neutral:0,manual:0,kept:0,later:0,queue:0,done:0,mutual:0},topics=new Map(),pending=[],current=[]
+ const counts={yes:0,no:0,likelyYes:0,likelyNo:0,conflicts:0,unknown:0,neutral:0,manual:0,kept:0,later:0,queue:0,done:0,mutual:0},topics=new Map(),pending=[],current=[]
  for(const a of d.mine){
-  const pref=d.rules?.[a.p]||d,y=match(a,pref.yes,true),n=match(a,pref.no,false),h=d.history[a.id]?.decision
-  const manual=!!d.locks[a.id],auto=y.length>0,protectedNow=manual||auto
+  const pref=d.rules?.[a.p]||d,m=assess(a,pref),{y,n,auto}=m,h=d.history[a.id]?.decision
+  const manual=!!d.locks[a.id],protectedNow=manual||auto
   const active=h!=='Unfollowed',blocked=protectedNow||h==='Kept'||!active
   const queued=!blocked&&queue.has(a.id),mutual=a.p===0&&fans.has(a.h.toLowerCase())
-  const inferred=evidence(a),tags=split(a.t||directory.get(a.id)||a.category||'')
-  const status=(!active?'Removed':manual?'Protected':auto?'Matched':h==='Kept'?'Kept':queued?'Queued':h==='Later'?'Later':n.length?'Off topic':tags.length?'Review':'Unknown')
-  const reason=manual?'You protected this account.':auto?'Matches '+y.join(', ')+(n.length?' · overrides '+n.join(', '):''):n.length?'Less of · '+n.join(', '):tags.length?'No preference matches these topics.':'No reliable topic yet. Check the profile before deciding.'
-  const strength=manual?'Manual':y.some(t=>inferred.tags.has(keyOf(t)))||n.length?'Direct topic':auto?'Related topic or handle':tags.length?'Tagged':'Insufficient evidence'
-  const x={a,y,n,active,blocked,queued,mutual,status,reason,strength,tags,protectedNow,fresh:prior.has(a.id),search:[a.name,a.h,a.category||"",...tags,...y,...n].join(' ').toLowerCase()}
+  const tags=split(a.t||directory.get(a.id)||a.category||'')
+  const status=!active?'Removed':manual?'Protected':auto?'Matched':h==='Kept'?'Kept':queued?'Queued':h==='Later'?'Later':m.label
+  const reason=manual?'You protected this account.':m.reason+(m.both?' · Review both preferences.':!auto&&!m.off&&m.reason?' · Confirm the suggested topic before deciding.':'')||(tags.length?'No preference matches these topics.':'No reliable topic yet. Check the profile before deciding.')
+  const strength=manual?'Manual':m.both?'Overlapping preferences':auto||m.off?'Saved topic or exact directory entry':m.reason?'Name, handle or category':tags.length?'Tagged':'Insufficient evidence'
+  const x={a,y,n,conflict:m.both,active,blocked,queued,mutual,status,reason,strength,tags,protectedNow,fresh:prior.has(a.id),search:[a.name,a.h,a.category||"",...tags,...y,...n].join(' ').toLowerCase()}
   map.set(a.id,x)
   if(!active)continue
   current.push(x)
   if(mutual)counts.mutual++
   if(manual)counts.manual++
   else if(auto)counts.yes++
-  else if(n.length)counts.no++
-  else if(tags.length)counts.neutral++
+  else if(m.both)counts.conflicts++
+  else if(m.off)counts.no++
+  else if(y.length)counts.likelyYes++
+  else if(n.length)counts.likelyNo++
+  else if(evidence(a).tags.size)counts.neutral++
   else counts.unknown++
   if(h==='Kept'&&!protectedNow)counts.kept++
   if(queued)counts.queue++
   else if(!blocked){pending.push(x);if(h==='Later')counts.later++}
-  if(y.length&&!manual){const t=y[0];topics.set(t,(topics.get(t)||0)+1)}
+  if(auto&&!manual){const t=y[0];topics.set(t,(topics.get(t)||0)+1)}
   if(h==='Kept'||h==='Followed')for(const t of tags)pos.set(keyOf(t),(pos.get(keyOf(t))||0)+1)
  }
- counts.done=d.mine.length-pending.length-counts.queue
- const total=current.length,score=pct(counts.yes,counts.yes+counts.no),coverage=pct(total-counts.unknown,total)
- return {map,counts,current,pending,topics,pos,total,score,coverage}
+ counts.done=d.mine.filter(a=>d.locks[a.id]||['Kept','Unfollowed'].includes(d.history[a.id]?.decision)).length
+ const total=current.length,classified=total-counts.unknown,score=sufficient(total,classified)?pct(counts.yes,counts.yes+counts.no):null,coverage=pct(classified,total)
+ return {map,counts,current,pending,topics,pos,total,classified,score,coverage}
 }
 

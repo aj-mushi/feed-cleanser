@@ -1,4 +1,4 @@
-const version='fc-v7-1'
+const version='fc-v8-review'
 const files=['./index.html','./icon.png','./mobile.css','./manifest.webmanifest','./model.js','./topics.js','./storage.js','./imports.js','./clean.js','./explore.js','./app.js','./studio.js','./counts.js','./transfer.js','./center.js','./sync.js','./reader.js']
 const urls=files.map(x=>new URL(x,self.registration.scope).href)
 self.addEventListener('install',e=>e.waitUntil(caches.open(version).then(c=>c.addAll(files)).then(()=>self.skipWaiting())))

@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import {fileURLToPath} from 'node:url'
-const types={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css',png:'image/png',webmanifest:'application/manifest+json'}
+const types={wasm:'application/wasm',gz:'application/octet-stream',txt:'text/plain',html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css',png:'image/png',webmanifest:'application/manifest+json'}
 const assets={}
 const base=fs.existsSync('web/index.html')?'web':fileURLToPath(new URL('.',import.meta.url))
 for(const f of fs.readdirSync(base)){
