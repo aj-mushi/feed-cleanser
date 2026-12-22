@@ -17,31 +17,93 @@ const idOf = (p, h) => p + ':' + h.toLowerCase();
 const BUCKETS = 32;
 const bucketOf = id => { let n = 7; for (const c of id) n = (n * 31 + c.charCodeAt(0)) >>> 0; return n % BUCKETS; };
 
-// What should happen to an account, given the topic dials. The person's own decision always wins.
-function judge(a, w) {
-  if (a.d === 'done') return {v: 'gone', why: 'You unfollowed this account.'};
+// Official accounts, matched on platform and exact username only. Each was checked against the owner's own site
+// or announcement in December 2026: help.openai.com/articles/11725090, claude.com, gemini.google/about,
+// Anthropic's launch post for @claudeai on X, and Google's launch of @GeminiApp on X.
+const DIRECTORY = new Map(`ig|openai|OpenAI
+ig|chatgpt|ChatGPT
+tt|openai|OpenAI
+tt|chatgpt|ChatGPT
+x|openai|OpenAI
+x|openaidevs|OpenAI Developers
+x|chatgptapp|ChatGPT
+ig|claudeai|Claude
+th|claudeai|Claude
+x|claudeai|Claude
+x|anthropicai|Anthropic
+ig|googlegemini|Google Gemini
+tt|googlegemini|Google Gemini
+x|geminiapp|Google Gemini App`.split('\n').map(l => { const [p, h, n] = l.split('|'); return [p + ':' + h, {n, t: ['AI', 'Technology']}]; }));
+// Labels an account from the directory unless the person has already corrected it. Returns true when it changed.
+function applyDirectory(a) {
+  if (a.m || a.km) return false;
+  const e = DIRECTORY.get(idOf(a.p, a.h));
+  if (!e) { if (a.s !== 'dir') return false; delete a.s; a.t = []; a.c = 0; return true; }
+  if (a.s === 'dir' && a.t?.join() === e.t.join()) return false;
+  Object.assign(a, {t: [...e.t], c: 3, k: 'public', s: 'dir', n: a.n || e.n}); return true;
+}
+// What a label rests on. Only "you" and "dir" count as confirmed.
+const EVIDENCE = {
+  you: ['Confirmed by you', 'You set these topics.'],
+  dir: ['Official account', 'This exact username is on the list of official accounts.'],
+  ai: ['AI suggestion', 'It can be wrong.'],
+  hint: ['Name hint only', 'Not confirmed. Open the profile first.'],
+  guess: ['No evidence', 'The AI could not tell what this account posts.'],
+  none: ['Not read yet', 'Nothing has been worked out yet.']
+};
+const evidenceOf = a => a.m ? 'you' : a.s === 'dir' ? 'dir' : !a.c ? 'none' : a.c >= 3 ? 'ai' : a.c === 2 ? 'hint' : 'guess';
+const confirmed = a => ['you', 'dir'].includes(evidenceOf(a));
+const both = (l, w) => l.join(' and ') + (l.length > 1 ? ' are' : ' is') + ' on your ' + w + ' list';
+
+// What should happen to an account, given the topic dials and protection rules. The person's own decision always wins.
+// rules.back: treat accounts that follow the person back as friends.
+function judge(a, w, rules) {
+  if (a.d === 'done') return {v: 'gone', why: 'You marked this account as unfollowed.'};
+  // Personal accounts stay out of the score even when kept or protected, so each account counts once.
+  if (a.k === 'person') return {v: 'person', why: (a.km ? 'You marked this as someone you know' : 'Looks like someone you know') + ', so it is never suggested for unfollowing.'};
+  if (a.pr) return {v: 'kept', why: 'You protected this account, so it stays off every unfollow list.'};
   if (a.d === 'keep') return {v: 'kept', why: 'You chose to keep this one.'};
-  if (a.k === 'person') return {v: 'person', why: 'Looks like someone you know, so it is never suggested for unfollowing.'};
+  if (rules?.back && a.b && a.d !== 'queue') return {v: 'person', why: 'Follows you back, and your rule protects those accounts.'};
   if (!a.c) return {v: 'unread', why: 'The AI has not looked at this one yet.'};
   const t = a.t || [];
   if (a.c < 2 || !t.length) return {v: 'unsure', why: 'Not enough to go on. Open the profile, or set its topics yourself.'};
   const up = t.filter(x => w[x] > 0), down = t.filter(x => w[x] < 0);
-  if (up.length && down.length) return {v: 'unsure', why: 'Mixed: ' + up[0] + ' is on your more list, ' + down[0] + ' is on your less list.', up, down};
+  if (up.length && down.length) return {v: 'unsure', why: 'Mixed: ' + both(up, 'more') + ', but ' + both(down, 'less') + '.', up, down};
   if (up.length) return {v: 'fits', why: 'You want more ' + up.join(' and ') + '.', up, down};
   if (down.length) return {v: 'off', why: 'You want less ' + down.join(' and ') + '.', up, down};
   return {v: 'neutral', why: t[0] + ' is neither on your more list nor your less list.', up, down};
 }
-function tally(list, w) {
-  const n = {fits: 0, kept: 0, off: 0, unsure: 0, neutral: 0, person: 0, unread: 0, gone: 0, queue: 0, queueOff: 0};
-  for (const a of list) { const v = judge(a, w).v; n[v]++; if (a.d === 'queue') { n.queue++; if (v === 'off') n.queueOff++; } }
-  n.total = list.length - n.gone;
+// Protected accounts, name-only guesses, mixed accounts and unread ones never enter the queue in bulk.
+const canBulk = (a, w, rules) => !a.pr && !['keep', 'queue', 'done'].includes(a.d) && evidenceOf(a) !== 'hint' && judge(a, w, rules).v === 'off';
+// Every account lands in exactly one group. Personal and unfollowed accounts are left out of the score.
+function tally(list, w, rules) {
+  const n = {fits: 0, kept: 0, off: 0, unsure: 0, neutral: 0, person: 0, unread: 0, gone: 0, queue: 0, queueOff: 0, hints: 0};
+  for (const a of list) { const v = judge(a, w, rules).v; n[v]++; if ((v === 'fits' || v === 'off') && evidenceOf(a) === 'hint') n.hints++; if (a.d === 'queue') { n.queue++; if (v === 'off') n.queueOff++; } }
+  n.all = list.length; n.total = list.length - n.gone;
   const pool = n.total - n.person, read = pool - n.unread;
   n.read = read; n.pool = pool;
   n.enough = pool > 0 && read / pool >= .6;           // below 60% read, no score is shown
   n.score = read ? Math.round((n.fits + n.kept) * 100 / read) : null;
   n.after = read - n.off ? Math.round((n.fits + n.kept) * 100 / (read - n.off)) : null;
+  n.goal = n.enough && n.off > 0 && n.after != null;  // a projection is shown only alongside a score
   return n;
 }
+
+// ---- Follower and following totals ----
+// Each total keeps the time and source it was last seen, so updating one never makes the other look fresh.
+function addReading(list, x, at) {
+  const ok = v => Number.isInteger(v) && v >= 0, last = list.at(-1);
+  if (x.estimate || (!ok(x.fol) && !ok(x.fans))) return list;
+  const r = {at, src: x.src};
+  for (const k of ['fol', 'fans']) {
+    const old = readingOf(list, k), now = ok(x[k]);
+    r[k] = now ? x[k] : old ? old.n : null; r[k + 'At'] = now ? at : old ? old.at : null; r[k + 'Src'] = now ? x[k + 'Src'] || x.src : old ? old.src : null;
+  }
+  return [...list, r].slice(-60);
+}
+// Readings saved by version 9 have one date for both totals.
+const readingOf = (list, k) => { const l = list?.at(-1); return l?.[k] == null ? null : {n: l[k], at: l[k + 'At'] ?? l.at, src: l[k + 'Src'] ?? l.src}; };
+const observed = (list, k) => (list || []).filter(r => r[k] != null && (r[k + 'At'] == null || r[k + 'At'] === r.at));
 
 // ---- Reading files ----
 function cleanHandle(v, p) {
@@ -55,19 +117,20 @@ function cleanHandle(v, p) {
   if (p === 'x' && s.includes('.')) return '';
   return s;
 }
+const reject = (out, x) => { out.skipped++; if (out.bad.length < 5) out.bad.push(String(x).slice(0, 40)); };
 function readJson(name, text, p) {
   let doc;
   text = text.replace(/^\uFEFF/, '');
   if (/^\s*window\.YTD\./.test(text)) throw Error('The X archive only holds account numbers, not usernames. Add screenshots of your Following list, or paste your usernames.');
   try { doc = JSON.parse(text); } catch { throw Error(name + ' is not readable JSON. Drop the original file from the platform.'); }
-  const out = {fol: [], fans: [], hasFol: false, hasFans: false, skipped: 0};
+  const out = {fol: [], fans: [], hasFol: false, hasFans: false, skipped: 0, bad: []};
   const take = (arr, fans) => {
     out[fans ? 'hasFans' : 'hasFol'] = true;
     for (const it of arr) {
       const s = Array.isArray(it?.string_list_data) ? it.string_list_data[0] : null;
       const tries = typeof it === 'string' ? [it] : [s?.value, s?.href, it?.title, it?.UserName, it?.Username, it?.username, it?.handle, it?.screen_name];
       const h = tries.map(x => cleanHandle(x, p)).find(Boolean);
-      if (!h) { out.skipped++; continue; }
+      if (!h) { reject(out, tries.find(x => typeof x === 'string' && x) || 'A row with no username'); continue; }
       const n = it?.full_name || it?.display_name || it?.name || '';
       out[fans ? 'fans' : 'fol'].push({h, n: typeof n === 'string' ? n.slice(0, 80) : ''});
     }
@@ -85,19 +148,29 @@ function readJson(name, text, p) {
   })(doc, 0);
   return out;
 }
+function splitRow(l) {
+  const out = ['']; let q = false;
+  for (let i = 0; i < l.length; i++) { const c = l[i]; if (c === '"') { if (q && l[i + 1] === '"') { out[out.length - 1] += '"'; i++; } else q = !q; } else if (!q && /[,\t;]/.test(c)) out.push(''); else out[out.length - 1] += c; }
+  return out.map(x => x.trim());
+}
 function readText(name, text, p) {
   if (/\.(json|js)$/i.test(name)) return readJson(name, text, p);
-  const out = {fol: [], fans: [], hasFol: false, hasFans: false, skipped: 0};
+  const out = {fol: [], fans: [], hasFol: false, hasFans: false, skipped: 0, bad: []};
   const fans = /follower|fans/i.test(name), key = fans ? 'fans' : 'fol';
   out[fans ? 'hasFans' : 'hasFol'] = true;
   if (/\.html?$/i.test(name)) {
     for (const m of text.matchAll(/<a\b[^>]*?\bhref\s*=\s*["'](https?:[^"']+)["']/gi)) { const h = cleanHandle(m[1], p); if (h) out[key].push({h, n: ''}); }
-  } else for (const line of text.split(/\r?\n/)) {
-    const l = line.trim().replace(/^Username:\s*/i, '');
-    if (!l || /^(date|handle|username)\b/i.test(l)) continue;
-    const [first, ...rest] = l.split(/[,\t;]/).map(x => x.trim().replace(/^"|"$/g, ''));
-    const h = cleanHandle(first, p);
-    if (h) out[key].push({h, n: (rest[0] || '').slice(0, 80)}); else out.skipped++;
+  } else {
+    const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim()), head = splitRow(lines[0] || '').map(x => x.toLowerCase());
+    // A header row says which column holds the username. Without one, the first column is used.
+    const at = head.length > 1 ? head.findIndex(x => /^(user ?_?name|handle|screen_name)$/.test(x)) : -1, nameAt = at < 0 ? 1 : head.findIndex(x => /^((full|display)[ _]?)?name$/.test(x)), platAt = at < 0 ? -1 : head.indexOf('platform');
+    for (const line of at < 0 ? lines : lines.slice(1)) {
+      const l = line.trim().replace(/^Username:\s*/i, '');
+      if (at < 0 && /^(date|handle|username)\b/i.test(l)) continue;
+      const row = splitRow(l), h = cleanHandle(row[Math.max(0, at)], p);
+      if (platAt >= 0 && row[platAt] && row[platAt].toLowerCase() !== PLATFORMS[p].name.toLowerCase()) reject(out, l); 
+      else if (h) out[key].push({h, n: (row[nameAt] || '').slice(0, 80)}); else reject(out, l);
+    }
   }
   return out;
 }
@@ -131,20 +204,22 @@ async function readZip(file, p) {
   return out;
 }
 function mergeReads(parts) {
-  const r = {fol: new Map(), fans: new Map(), hasFol: false, hasFans: false, skipped: 0, dupes: 0};
+  const r = {fol: new Map(), fans: new Map(), hasFol: false, hasFans: false, skipped: 0, dupes: 0, bad: []};
   for (const x of parts) {
-    r.hasFol ||= x.hasFol; r.hasFans ||= x.hasFans; r.skipped += x.skipped || 0;
+    r.hasFol ||= x.hasFol; r.hasFans ||= x.hasFans; r.skipped += x.skipped || 0; r.bad = [...r.bad, ...(x.bad || [])].slice(0, 5);
     for (const k of ['fol', 'fans']) for (const a of x[k]) { const id = a.h.toLowerCase(); if (r[k].has(id)) r.dupes++; else r[k].set(id, a); }
   }
   return r;
 }
 // Applies an import. complete = the file is the whole following list, so absences mean something.
+// Anything the person decided, protected or corrected stays saved even when the account is missing from a new list.
+const worthKeeping = a => a.d === 'done' || a.d === 'keep' || a.pr || a.m || a.km;
 function applyImport(acc, p, r, complete, now) {
   const info = {added: 0, confirmed: 0, reopened: 0, left: 0}, touched = new Set();
   if (r.hasFol) {
     if (complete) for (const [id, a] of acc) if (a.p === p && a.f && !r.fol.has(a.h.toLowerCase())) {
       if (a.d === 'done') { info.confirmed++; a.ok = 1; } else info.left++;
-      a.f = 0; touched.add(id); if (!a.b && a.d !== 'done') acc.delete(id);
+      a.f = 0; touched.add(id); if (!a.b && !worthKeeping(a)) acc.delete(id);
     }
     for (const [k, x] of r.fol) {
       const id = p + ':' + k, a = acc.get(id);
@@ -154,9 +229,14 @@ function applyImport(acc, p, r, complete, now) {
     }
   }
   if (r.hasFans) {
-    if (complete) for (const [id, a] of acc) if (a.p === p && a.b && !r.fans.has(a.h.toLowerCase())) { a.b = 0; touched.add(id); if (!a.f && a.d !== 'done') acc.delete(id); }
+    if (complete) for (const [id, a] of acc) if (a.p === p && a.b && !r.fans.has(a.h.toLowerCase())) { a.b = 0; touched.add(id); if (!a.f && !worthKeeping(a)) acc.delete(id); }
     for (const [k, x] of r.fans) { const id = p + ':' + k, a = acc.get(id); if (a) a.b = 1; else acc.set(id, {p, h: x.h, n: x.n, f: 0, b: 1, at: now}); touched.add(id); }
   }
   return {info, touched};
 }
-if (typeof module !== 'undefined') module.exports = {PLATFORMS, TOPICS, START, judge, tally, cleanHandle, readText, readZip, mergeReads, applyImport, idOf, bucketOf};
+// The same import on a copy, so the person can see what would change before anything does.
+function planImport(acc, p, r, complete) {
+  const copy = new Map(); for (const [id, a] of acc) if (a.p === p) copy.set(id, {...a});
+  const {info} = applyImport(copy, p, r, complete, 0); return {...info, same: r.hasFol ? r.fol.size - info.added : 0};
+}
+if (typeof module !== 'undefined') module.exports = {PLATFORMS, TOPICS, START, DIRECTORY, EVIDENCE, applyDirectory, evidenceOf, confirmed, canBulk, addReading, readingOf, observed, planImport, judge, tally, cleanHandle, readText, readZip, mergeReads, applyImport, idOf, bucketOf};
