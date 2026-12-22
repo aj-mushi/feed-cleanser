@@ -73,7 +73,7 @@ let mail = '';
 $('gGoogle').onclick = async e => { busy(e.currentTarget, true); const {error} = await sb.auth.signInWithOAuth({provider: 'google', options: {redirectTo: location.origin + location.pathname}}); if (error) { busy($('gGoogle'), false); msg('Google sign-in did not start. Try again, or use your email.', true); } };
 $('gMail').onsubmit = async e => { e.preventDefault(); mail = $('gEmail').value.trim(); const b = $('gSend'); busy(b, true); const {error} = await sb.auth.signInWithOtp({email: mail, options: {emailRedirectTo: location.origin + location.pathname}}); busy(b, false);
   if (error) return msg(error.status === 429 ? 'Too many emails just now. Wait a few minutes, or use Google.' : 'That email could not be sent. Check the address.', true);
-  $('gMail').hidden = true; $('gCode').hidden = false; $('gDigits').focus(); msg('We sent a code to ' + mail + '. It can take a minute.'); };
+  $('gMail').hidden = true; $('gCode').hidden = false; $('gDigits').focus(); msg('We sent an email to ' + mail + '. Type the code in it, or open its link in this same browser.'); };
 $('gCode').onsubmit = async e => { e.preventDefault(); const b = $('gCheck'); busy(b, true); const {data, error} = await sb.auth.verifyOtp({email: mail, token: $('gDigits').value.replace(/\D/g, ''), type: 'email'}); busy(b, false); if (error || !data.user) return msg('That code is wrong or has expired.', true); open(data.user); };
 $('gBack').onclick = () => { $('gCode').hidden = true; $('gMail').hidden = false; msg(''); };
 $('gLook').onclick = () => open(null);
@@ -88,7 +88,11 @@ $('delYes').onclick = async e => { const b = e.currentTarget; busy(b, true); con
   if (!sb) { $('gIn').hidden = true; $('gateLoad').hidden = true; $('gLook').hidden = false; return msg('Sign-in is not connected yet. You can still look around with sample accounts.'); }
   const {data: {session}} = await sb.auth.getSession(); $('gateLoad').hidden = true;
   if (session) return open(session.user);
+  // Offer Google only once it is switched on in Supabase.
+  const google = await fetch(cfg.url + '/auth/v1/settings', {headers: {apikey: cfg.key}, signal: AbortSignal.timeout(2500)}).then(r => r.json()).then(x => x.external?.google !== false).catch(() => true);
+  $('gGoogle').hidden = $('gOr').hidden = !google;
   $('gIn').hidden = $('gLook').hidden = false;
+  if (/[?&#]error(_code|_description)?=/.test(location.search + location.hash)) { history.replaceState(null, '', location.pathname); msg('That sign-in link has expired or was already used. Ask for a new one.', true); }
 })();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 })();
