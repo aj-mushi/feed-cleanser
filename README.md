@@ -12,7 +12,7 @@ See who you follow on Instagram, TikTok, X and Threads, and keep the feed you wa
 
 ## Set it up
 
-1. **Supabase.** Create a free project at supabase.com. In SQL Editor, paste and run `supabase/migrations/20261222000000_feed_cleanser.sql`.
+1. **Supabase.** Create a free project at supabase.com. In SQL Editor, run the files in `supabase/migrations/` in order.
 2. **Website settings.** Copy the Project URL and the publishable (anon) key into `web/config.js`. Both are safe to publish. Never put the `service_role` key there.
 3. **Google sign-in.** In Google Cloud, create an OAuth web client with the redirect address shown in Supabase under Authentication, Providers, Google. Paste the client ID and secret into Supabase.
 4. **Addresses.** In Supabase, Authentication, URL Configuration, set Site URL to your website and add it to Redirect URLs.
@@ -39,6 +39,7 @@ See who you follow on Instagram, TikTok, X and Threads, and keep the feed you wa
 | Name | Default | Meaning |
 |---|---|---|
 | `GROQ_MODELS` | `openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b` | Tried in this order. Each has its own free allowance. |
+| `ALLOWED_ORIGINS` | `https://aj-mushi.github.io` | The only website that may use the AI server. |
 | `DAILY_LIMIT` | `60` | AI requests per person per day. One request reads up to 25 accounts. |
 
 ## Before inviting the public

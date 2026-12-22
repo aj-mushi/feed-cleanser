@@ -5,6 +5,8 @@ const env = Object.fromEntries(
   ["GROQ_API_KEY", "GROQ_MODELS", "DAILY_LIMIT", "ALLOWED_ORIGINS"]
     .map((k) => [k, Deno.env.get(k) ?? ""]),
 );
+// Only the published site may call this. Set ALLOWED_ORIGINS to use another address.
+env.ALLOWED_ORIGINS ||= "https://aj-mushi.github.io";
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const must = <T>({ data, error }: { data: T; error: unknown }) => { if (error) throw error; return data; };
 

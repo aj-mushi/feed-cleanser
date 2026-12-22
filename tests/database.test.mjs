@@ -4,7 +4,7 @@ const db = new PGlite();
 await db.exec(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.uid', true), '')::uuid $$; grant usage on schema auth, public to anon, authenticated, service_role; grant execute on function auth.uid() to anon, authenticated; create publication supabase_realtime;
 insert into auth.users values ('${A}'), ('${B}');`);
-await db.exec(readFileSync(new URL('../supabase/migrations/20261222000000_feed_cleanser.sql', import.meta.url), 'utf8'));
+for (const f of ['20261222073102_feed_cleanser', '20261222073225_close_guard_function']) await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'));
 const as = async (role, uid, sql, args) => { await db.exec(`reset role; select set_config('request.uid', '${uid || ''}', false); set role ${role}`); try { return (await db.query(sql, args)).rows; } finally { await db.exec('reset role'); } };
 const put = "insert into public.documents(path, body) values ($1, $2) on conflict (user_id, path) do update set body = excluded.body";
 test('people reach only their own documents', async () => {
