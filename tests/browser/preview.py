@@ -5,7 +5,7 @@ from kit import *
 AXE = open((os.environ.get('AXE') or ROOT + '/node_modules/axe-core/axe.min.js')).read()
 OFF = lambda n, s='gossip': [row(f'{s}_{i}', t=['Gossip'], c=3, **pub) for i in range(n)]
 with sync_playwright() as p:
-    B = p.chromium.launch(); errs = []; URL = serve(WEB)
+    B = getattr(p, os.environ.get('ENGINE', 'chromium')).launch(); errs = []; URL = serve(WEB)
     def page(cloud=None, w=402, h=874, dark=False, at='new/', state=None, calm=False):
         c = B.new_context(viewport={'width': w, 'height': h}, device_scale_factor=2, service_workers='block', storage_state=state, has_touch=True, is_mobile=True, color_scheme='dark' if dark else 'light', reduced_motion='reduce' if calm else 'no-preference', timezone_id='Africa/Dar_es_Salaam'); g = c.new_page()
         g.on('pageerror', lambda e: errs.append(str(e))); g.on('console', lambda m: errs.append(m.text) if m.type == 'error' and not any(x in m.text.lower() for x in ('websocket', 'internet_disconnected', 'err_failed')) else None)

@@ -4,7 +4,7 @@ Run: python3 tests/browser/know.py"""
 from kit import *
 SOON = 1764547200
 with sync_playwright() as p:
-    B = p.chromium.launch(); errs = []; URL = serve(WEB); sent = []
+    B = getattr(p, os.environ.get('ENGINE', 'chromium')).launch(); errs = []; URL = serve(WEB); sent = []
     def page(cloud, w=402, h=874, dark=False):
         c = B.new_context(viewport={'width': w, 'height': h}, device_scale_factor=2, service_workers='block', has_touch=True, is_mobile=True, color_scheme='dark' if dark else 'light', timezone_id='Africa/Dar_es_Salaam', accept_downloads=True); g = c.new_page()
         g.on('pageerror', lambda e: errs.append(str(e))); g.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'websocket' not in m.text.lower() else None); g.on('request', lambda r: sent.append((r.method, r.url, r.post_data or '')))

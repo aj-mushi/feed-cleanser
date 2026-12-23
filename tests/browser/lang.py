@@ -4,7 +4,7 @@ import re
 from kit import *
 DAY = 86400000; NOW = int(time.time() * 1000)
 with sync_playwright() as p:
-    B = p.chromium.launch(); errs = []; URL = serve(WEB); wide = []; miss = {}; seen = []
+    B = getattr(p, os.environ.get('ENGINE', 'chromium')).launch(); errs = []; URL = serve(WEB); wide = []; miss = {}; seen = []
     def page(cloud, w=402, h=874):
         c = B.new_context(viewport={'width': w, 'height': h}, device_scale_factor=2, service_workers='block', has_touch=True, is_mobile=True, timezone_id='Africa/Dar_es_Salaam', accept_downloads=True); g = c.new_page()
         g.on('pageerror', lambda e: errs.append(str(e))); g.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'websocket' not in m.text.lower() else None); g.route('https://demo.supabase.co/**', cloud); g.goto(URL + 'new/'); g.wait_for_timeout(700); return g
@@ -16,7 +16,7 @@ with sync_playwright() as p:
         C.answer = lambda r: {'more': ['Technology'], 'less': ['Drama'], 'new': []}; return C
     for w, h in ((402, 874), (320, 568)):
         C = cloud(); g = page(C, w, h)
-        if w == 402: check('Door', 'Starts in English', 'Look around with sample accounts', tx(g, '#gLook'))
+        if w == 402: check('Door', 'Starts in English', 'Try it with sample accounts', tx(g, '#gLook'))
         g.click('[data-lang=sw]'); g.wait_for_timeout(1200); check('Door', f'Swahili from the first screen, {w}', ['Jaribu kwa akaunti za mfano', 'sw'], [tx(g, '#gLook'), g.evaluate('document.documentElement.lang')]); SHOTS and g.screenshot(path=f'{SHOTS}/sw-door-{w}.png'); enter(g)
         for n, go in {'home': "0", 'topic': "tapHome('t:Gossip',{x:200,y:300,r:40})", 'score': "S.topic='';home();scoreSheet()", 'clean': "shut();tab('clean')", 'select': "A.select();S.sel.add('ig:gos1');clean()", 'ask': "selAsk('queue')", 'queue': "shut();S.sel=null;A.pile('queue')", 'session': "A.pile('review');session('t')", 'done': "for(const id of taste.run.ids)taste.run.res[id]='queue';fin($('panel'),taste.run)", 'account': "closePanel();accountSheet('ig:gos2')", 'topicof': "topicSheet('ig:gos2')", 'back': "waiting={id:'ig:gos2',what:'unfollow',at:Date.now()};askBack()", 'discover': "shut();tab('discover')", 'gap': "gap('AI')", 'finder': "closePanel();setTimeout(()=>gap('','','x y'),500)", 'topics': "closePanel();topicsSheet()", 'say': "sayFeed()", 'right': "$('sayX').value='x';sayAsk()", 'saved': "sugs[0].s='plan';savedSheet()", 'insights': "shut();tab('insights')", 'changes': "changesSheet()", 'mix': "mixSheet()", 'trends': "trendSheet(30)", 'day': "trendSheet(1)", 'ba': "baSheet()", 'import': "shut();tab('import')", 'names': "A.paste()", 'closed': "shut()", 'profile': "profile()", 'totals': "totalsSheet('ig')", 'remind': "S.rem=null;remindSheet()", 'wipe': "wipeAsk()", 'leave': "A.leaveask()", 'point': "points=[{id:'p1',at:Date.now(),why:'Weekly copy',n:5,parts:0}];A.askpoint('p1')", 'read': "readAsk()", 'guide': "shut();setTimeout(()=>guide(),400)", 'less': "$('uNext').click()", 'bring': "$('uNext').click()", 'wait': "$('uAsked').click()", 'sort': "closePanel();setTimeout(()=>sortPanel(),500)"}.items():
             g.evaluate('()=>{' + go + '}'); g.wait_for_timeout(1300 if n in ('finder', 'guide', 'sort', 'ba', 'right') else 750); SHOTS and g.screenshot(path=f'{SHOTS}/sw-{n}-{w}.png')

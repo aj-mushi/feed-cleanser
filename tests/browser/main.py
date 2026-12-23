@@ -2,7 +2,7 @@
 Run: python3 tests/browser/main.py"""
 from kit import *
 with sync_playwright() as p:
-    B = p.chromium.launch(); errs = []; URL = serve(WEB); C = Cloud(workspace([row('ai_one', t=['AI'], c=3, **pub), row('gos', t=['Gossip'], c=3, **pub)])); C.db['me'][0]['taste'].update(w={'AI': 1, 'Gossip': -1}, hi=1)
+    B = getattr(p, os.environ.get('ENGINE', 'chromium')).launch(); errs = []; URL = serve(WEB); C = Cloud(workspace([row('ai_one', t=['AI'], c=3, **pub), row('gos', t=['Gossip'], c=3, **pub)])); C.db['me'][0]['taste'].update(w={'AI': 1, 'Gossip': -1}, hi=1)
     c = B.new_context(viewport={'width': 402, 'height': 874}, has_touch=True, is_mobile=True, service_workers='allow'); g = c.new_page(); g.on('pageerror', lambda e: errs.append(str(e))); lost = []; g.on('response', lambda r: r.status == 404 and lost.append(r.url)); c.route('https://demo.supabase.co/**', C)
     tx = lambda s: ' '.join(g.inner_text(s).split())
     g.goto(URL); g.wait_for_timeout(700); g.fill('#gEmail', 'sample@example.com'); g.click('#gSend'); g.wait_for_timeout(300); g.fill('#gDigits', '123456'); g.click('#gCheck'); g.wait_for_timeout(2000); check('Main', 'Opens the new design with the saved list', ['50%', 1], [tx('#hTop h1'), g.locator('#tabs .dock').count()]); check('Main', 'Icons, font and picks load', [], lost)

@@ -297,6 +297,12 @@
       const l = JSON.parse(localStorage.getItem('fc-look'));
       if (l?.theme && l.theme !== 'auto') document.documentElement.dataset.look = l.theme;
     } catch {}
+    // Coming back to the samples after changing the language.
+    let sampling = false;
+    try {
+      sampling = !!sessionStorage.getItem('fc-sample');
+    } catch {}
+    if (!sb && sampling) return open(null);
     if (!sb) {
       $('gIn').hidden = true;
       $('gateLoad').hidden = true;
@@ -309,6 +315,7 @@
     } = await sb.auth.getSession();
     $('gateLoad').hidden = true;
     if (session) return open(session.user);
+    if (sampling) return open(null);
     // The login needs a connection to renew. Without one, open the copy on this device for the person who was signed in.
     let before;
     try {

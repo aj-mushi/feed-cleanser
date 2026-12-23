@@ -104,6 +104,7 @@ if (lang !== 'en') {
     .then(t => {
       readPhrases(t);
       translate(document.body);
+      for (const a of document.querySelectorAll('a[href="privacy.html"]')) a.href = 'privacy-' + lang + '.html';
     })
     .catch(() => {});
 }

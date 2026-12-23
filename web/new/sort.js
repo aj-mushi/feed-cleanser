@@ -174,7 +174,7 @@ function sortPanel(from) {
               .slice(0, 11 - g.length),
             re = reacts(a);
           swap(
-            `<div class="asked"><span class="av">${initials(a)}</span><div><h2>${esc(nameOf(a))}</h2><span class="at">${logo(a.p)}${esc(a.h)}</span>${re ? `<span class="at q">${i('heart')}${esc(re)}</span>` : ''}</div>${demoRows.has(a) ? '' : `<a class="round glass" href="${esc(url(a))}" target="_blank" rel="noopener noreferrer" aria-label="Look at the profile">${i('arrow-up-right-b')}</a>`}</div><div class="field" id="sField"></div><div class="tools foot"><button class="act" id="sKnow">${i('user')}I know them</button><button class="act" id="sLater">${i('skip-forward')}Later</button></div>`,
+            `<div class="asked"><span class="av">${initials(a)}</span><div><h2>${esc(nameOf(a))}</h2><span class="at">${logo(a.p)}${esc(a.h)}</span>${re ? `<span class="at q">${i('heart')}${esc(re)}</span>` : ''}</div>${demoRows.has(a) ? '' : `<a class="round glass" href="${esc(url(a))}" target="_blank" rel="noopener noreferrer" aria-label="Look at the profile">${i('arrow-up-right-b')}</a>`}</div><p class="q s" style="padding:6px 4px 0">${a.c === 1 && !g.length ? 'Nothing to go on yet. Look at the profile, or choose Later.' : g.length ? 'Dashed ones are guesses from the name. Look at the profile if you are not sure.' : ''}</p><div class="field" id="sField"></div><div class="tools foot"><button class="act" id="sKnow">${i('user')}I know them</button><button class="act" id="sLater">${i('skip-forward')}Later</button></div>`,
           );
           const go = (t, at) => {
             if (busy) return;
@@ -215,9 +215,9 @@ function sortPanel(from) {
           field.set([
             ...g.map((t, q) => ({
               id: 't:' + t,
-              kind: 'fits',
-              weight: [3, 2, 1.6][q],
-              label: `${t}, suggested`,
+              kind: 'maybe',
+              weight: [1.7, 1.4, 1.2][q],
+              label: `${t}, a guess`,
               html: `<span>${esc(short(t))}</span>`,
             })),
             ...more.map(t => ({id: 't:' + t, kind: 'neutral', weight: 1, label: t, html: `<span>${esc(short(t))}</span>`})),

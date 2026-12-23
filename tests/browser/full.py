@@ -2,7 +2,7 @@
 Chromium at phone size with a stand-in for Supabase and invented accounts. Run: python3 tests/browser/full.py"""
 from kit import *
 with sync_playwright() as p:
-    B = p.chromium.launch(); errs = []; URL = serve(WEB); used = set(); state = {}
+    B = getattr(p, os.environ.get('ENGINE', 'chromium')).launch(); errs = []; URL = serve(WEB); used = set(); state = {}
     def page(cloud, st=None, sw='block', gate=True):
         c = B.new_context(viewport={'width': 402, 'height': 874}, service_workers=sw, has_touch=True, is_mobile=True, timezone_id='Africa/Dar_es_Salaam', accept_downloads=True, storage_state=st); g = c.new_page()
         g.on('pageerror', lambda e: errs.append(str(e))); g.on('console', lambda m: errs.append(m.text) if m.type == 'error' and not any(x in m.text.lower() for x in ('websocket', 'internet_disconnected', '429', 'estimating resolution') + (('err_failed', 'service worker', 'fetch') if state.get('off') else ())) else None)

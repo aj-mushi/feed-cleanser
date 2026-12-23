@@ -23,9 +23,7 @@ const mixGaps = () => {
 function mixCard() {
   const g = mixGaps();
   if (!g)
-    return demo && !store
-      ? ''
-      : `<button class="box sumrow" data-a="mix" style="width:100%;min-height:58px;margin-top:22px;text-align:left"><span style="color:var(--tint)">${i('chart-pie-slice')}</span>Set a target mix<span style="margin-left:auto;color:var(--quiet)">${i('caret-right')}</span></button>`;
+    return `<button class="box sumrow" data-a="mix" style="width:100%;min-height:58px;margin-top:22px;text-align:left"><span style="color:var(--tint)">${i('chart-pie-slice')}</span>Set a target mix<span style="margin-left:auto;color:var(--quiet)">${i('caret-right')}</span></button>`;
   const top = Math.max(...g.rows.map(r => Math.max(r.want, r.now)), 1);
   return `<div class="sec"><h2>Your mix</h2><div class="box mix">${g.rows.map(r => `<button ${r.t === REST ? 'disabled' : `data-a="mixgo" data-k="${esc(r.t)}"`} aria-label="${esc(r.t)}: ${Math.round(r.now)}% now, target ${r.want}%"><span class="mt">${r.t === REST ? '' : i(faceOf(r.t))}${esc(r.t)}</span><span class="mv"><b>${Math.round(r.now)}%</b> of ${r.want}%</span><span class="mb"><i style="width:${(r.now * 100) / top}%"></i><u style="left:${(r.want * 100) / top}%"></u></span><span class="q s mg">${!r.gap ? 'On target' : `${Math.abs(r.gap)} ${Math.abs(r.gap) === 1 ? 'point' : 'points'} ${r.gap > 0 ? 'short' : 'over'}`}</span></button>`).join('')}<p class="q s">From ${plural(g.n, 'account')} with a clear topic. It measures who you follow, not what the apps show you.</p><button class="link" data-a="mix">Change targets</button></div></div>`;
 }

@@ -24,10 +24,11 @@
 </div>
 <dialog id="dlg" aria-labelledby="dlgT"></dialog>
 <div id="gate"><div class="orbs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="gin">
-  <h1>Feed<br>Cleanser</h1><p id="gateLoad">Opening</p>
-  <div id="gIn" hidden><button class="cta" id="gGoogle"><svg><use href="new/icons.svg#google-logo"/></svg>Continue with Google</button><span id="gOr"></span>
+  <h1>Feed Cleanser</h1><p class="promise">See who deserves a place in your feed.</p><p class="q">Checks who you follow on Instagram, TikTok, X and Threads against what you want more of. You decide, and nothing is unfollowed for you.</p><p id="gateLoad">Opening</p>
+  <button class="cta" id="gLook" hidden>Try it with sample accounts</button>
+  <div id="gIn" hidden><button class="cta plain" id="gGoogle"><svg><use href="new/icons.svg#google-logo"/></svg>Continue with Google</button><span id="gOr"></span>
     <form id="gMail"><input id="gEmail" type="email" autocomplete="email" required placeholder="Email" aria-label="Email"><button class="round glass" id="gSend" aria-label="Sign in by email"><svg><use href="new/icons.svg#arrow-right"/></svg></button></form>
     <form id="gCode" hidden><input id="gDigits" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="Code from the email" aria-label="Code from the email"><button class="round solid" id="gCheck" aria-label="Sign in"><svg><use href="new/icons.svg#check-b"/></svg></button><button type="button" class="link" id="gBack">Use another email</button></form></div>
-  <p id="gateMsg" role="status"></p><button class="link" id="gLook" hidden>Look around with sample accounts</button><p class="tiny">Never asks for your social media passwords. <a href="privacy.html">Privacy</a></p><p class="langs" data-keep><button data-lang="en" lang="en">English</button><button data-lang="sw" lang="sw">Kiswahili</button></p></div></div>
+  <p id="gateMsg" role="status"></p><p class="tiny">Never asks for your social media passwords. Files are read on your phone. Your list is saved to your account when you sign in, and AI reading is optional. <a href="privacy.html" id="gPriv">Privacy</a></p><p class="langs" data-keep><button data-lang="en" lang="en">English</button><button data-lang="sw" lang="sw">Kiswahili</button></p></div></div>
 <script defer src="vendor/supabase.js"></script><script defer src="config.js"></script><script defer src="new/lang.js"></script><script defer src="new/gate.js"></script>
 </body></html>

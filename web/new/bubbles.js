@@ -26,6 +26,7 @@ class Field {
   // from: where new bubbles come out of, for example the bubble that was tapped.
   set(nodes, from, still) {
     this.nodes = nodes;
+    this.woke = this.t;
     if (!this.w) return this.fit();
     const size = this.sizes(nodes),
       known = new Map(this.list.map(b => [b.id, b])),
@@ -108,9 +109,16 @@ class Field {
   tick(now) {
     const dt = Math.min(1 / 30, (now - this.last) / 1000);
     this.last = now;
-    if (!this.on || document.hidden || CALM.matches || dt <= 0 || !this.w) return;
+    if (!this.on || document.hidden || CALM.matches || dt <= 0 || !this.w) {
+      if (!this.on) this.woke = this.t;
+      return;
+    }
+    // They drift while the screen settles, then rest, so a bubble stays where the eye left it. Touching one wakes them.
+    if (this.held || this.list.some(b => b.gone)) this.woke = this.t;
+    const awake = this.t - (this.woke || 0);
+    if (awake > 9) return;
     this.t += dt;
-    this.step(dt, true);
+    this.step(dt, Math.max(0, Math.min(1, (6 - awake) / 2)));
     const k = 1 - Math.pow(0.0008, dt);
     for (const b of this.list) {
       b.wait -= dt;
@@ -136,8 +144,8 @@ class Field {
       let ax = (hx - b.x) * pull * 0.8,
         ay = (hy - b.y) * pull;
       if (drift) {
-        ax += Math.cos(this.t * 0.55 + b.p) * 9;
-        ay += Math.sin(this.t * 0.45 + b.p * 1.3) * 9;
+        ax += Math.cos(this.t * 0.55 + b.p) * 9 * drift;
+        ay += Math.sin(this.t * 0.45 + b.p * 1.3) * 9 * drift;
       }
       b.vx = (b.vx + ax * dt) * keep;
       b.vy = (b.vy + ay * dt) * keep;
@@ -195,6 +203,7 @@ class Field {
       pos = e => ({b, x: e.clientX - o.x, y: e.clientY - o.y});
     let moved = false,
       trail = [];
+    this.woke = this.t;
     el.classList.add('press');
     const move = e => {
       if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 8) return;

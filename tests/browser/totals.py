@@ -3,7 +3,7 @@ Chromium at phone size with a stand-in for Supabase and invented accounts. Run: 
 from kit import *
 DAY = 86400000; T0 = 1764547200000
 with sync_playwright() as p:
-    B = p.chromium.launch(); errs = []; URL = serve(WEB); sent = []
+    B = getattr(p, os.environ.get('ENGINE', 'chromium')).launch(); errs = []; URL = serve(WEB); sent = []
     def page(cloud=None, dark=False, w=402, h=874):
         c = B.new_context(viewport={'width': w, 'height': h}, device_scale_factor=2, service_workers='block', has_touch=True, is_mobile=True, color_scheme='dark' if dark else 'light', timezone_id='Africa/Dar_es_Salaam', accept_downloads=True); g = c.new_page()
         c.add_init_script("navigator.canShare=()=>true;navigator.share=async d=>{(window.shared=window.shared||[]).push(Object.keys(d).join()+':'+d.files[0].name+':'+d.files[0].type)}")
