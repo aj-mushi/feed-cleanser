@@ -29,7 +29,7 @@ struct ProfileView: View {
                     }
                     if let text = problem ?? failure { Label(text, systemImage: "exclamationmark.triangle").font(.subheadline) }
                 } footer: {
-                    Text(store.isLive ? "This version only reads your list. What you decide here is not saved yet." : "You are looking at invented sample accounts. This version only reads your list and never changes it.")
+                    Text(store.isLive ? "This version only reads your list. What you decide here is not saved yet." : store.phase == .imported ? "Your imported list is on this iPhone only, until you close the app." : "You are looking at invented sample accounts. This version only reads your list and never changes it.")
                 }
                 Section { Picker("Appearance", selection: $look) { Text("Automatic").tag("auto"); Text("Light").tag("light"); Text("Dark").tag("dark") } }
             }

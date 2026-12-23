@@ -6,12 +6,13 @@ enum Decision { case queue, keep, protect, done, clear }
 /// Decisions stay on this screen for now. Nothing is written back to the saved list.
 @MainActor @Observable
 final class FeedStore {
-    enum Phase: Equatable { case sample, loading, live, failed(String) }
+    enum Phase: Equatable { case sample, loading, live, imported, failed(String) }
     private(set) var phase = Phase.sample
     private(set) var accounts: [Account]
     private(set) var weights: [String: Int]
     private(set) var topics: [String]
     private(set) var back = false
+    private(set) var suggestions: [Suggestion] = FeedStore.examples
     private(set) var view = Snapshot()
     var platform: Platform? { didSet { refresh() } }
     @ObservationIgnored private var past: [Account] = []
@@ -40,6 +41,8 @@ final class FeedStore {
     // MARK: The person's own list
 
     var isLive: Bool { phase == .live }
+    /// True when the accounts on screen are the person's own, not the invented sample.
+    var isReal: Bool { phase == .live || phase == .imported }
     var email: String { backend.login?.email ?? "" }
     var firstName: String { backend.login?.name.split(separator: " ").first.map(String.init) ?? "" }
 
@@ -52,10 +55,10 @@ final class FeedStore {
     }
     func adopt(_ feed: RemoteFeed) {
         weights = feed.weights; back = feed.back; accounts = feed.accounts; topics = sample.topics + feed.custom.filter { !sample.topics.contains($0) }
-        past = []; phase = .live; refresh()
+        suggestions = feed.suggestions.filter { ($0.s ?? "").isEmpty }; past = []; phase = .live; refresh()
     }
     func signOut() async { await backend.signOut(); show(sample); phase = .sample }
-    private func show(_ s: Sample) { accounts = s.accounts; weights = s.weights; topics = s.topics; back = false; past = []; platform = nil; refresh() }
+    private func show(_ s: Sample) { accounts = s.accounts; weights = s.weights; topics = s.topics; back = false; past = []; platform = nil; suggestions = Self.examples; refresh() }
 
     // MARK: Reading
 
@@ -92,6 +95,42 @@ final class FeedStore {
         v.groups = piles.map { (name: $0.key, list: $0.value) }.sorted { ($0.list.count, $1.name) > ($1.list.count, $0.name) }
         v.tally = Tally(v.following, weights, back: back); view = v
     }
+
+    // MARK: Importing. Changes stay on this iPhone, in memory only.
+
+    func plan(_ r: ListReader.Found, _ p: Platform, complete: Bool) -> ListReader.Change { ListReader.apply(r, to: isReal ? accounts : [], p, complete: complete).change }
+    func bring(_ r: ListReader.Found, _ p: Platform, complete: Bool) {
+        accounts = ListReader.apply(r, to: isReal ? accounts : [], p, complete: complete).accounts
+        if !isReal { phase = .imported; suggestions = [] }
+        past = []; platform = nil; refresh()
+    }
+
+    // MARK: Discovering
+
+    /// The topics set to More, with the ones followed least first.
+    var wanted: [(name: String, count: Int)] {
+        let l = view.following.filter { !["queue", "done"].contains($0.decision) }
+        return topics.filter { (weights[$0] ?? 0) > 0 }.map { t in (name: t, count: l.count { $0.topics.contains(t) }) }.sorted { ($0.count, $0.name) < ($1.count, $1.name) }
+    }
+    var fansWhoFit: [Account] { accounts.filter { $0.b == 1 && $0.f != 1 && Rules.judge($0, weights).verdict == .fits } }
+    func dismiss(_ s: Suggestion) { suggestions.removeAll { $0.id == s.id } }
+
+    /// Asks the AI for accounts. Returns what to tell the person.
+    func find(_ topic: String, _ p: Platform) async -> String {
+        guard isLive else { return "Sign in to find real accounts." }
+        let old = suggestions.filter { $0.p == p.rawValue && $0.t?.first == topic }.suffix(40).map(\.h)
+        do {
+            let new = try await backend.suggest(topic, p, less: topics.filter { (weights[$0] ?? 0) < 0 }, old: old, topics: topics)
+            var seen = Set(suggestions.map(\.id) + accounts.filter { $0.f == 1 }.map(\.id)), n = 0
+            for var s in new { guard let h = ListReader.handle(s.h, p) else { continue }; s.p = p.rawValue; s.h = h; s.t = [topic]; s.s = nil; if seen.insert(s.id).inserted { suggestions.insert(s, at: 0); n += 1 } }
+            return n > 0 ? "\(n) found. The AI can be wrong, so open each one before you follow." : "Nothing new for that. Try another topic or platform."
+        } catch BackendError.limit { return "That is the AI’s limit for today. It starts again at 03:00." }
+        catch BackendError.busy { return "The free AI is busy. Try again in a minute." }
+        catch { return "The AI could not be reached. Try again." }
+    }
+    /// Invented, like the sample accounts.
+    nonisolated static let examples: [Suggestion] = [("AI", "ig", "tiny.model.lab", "Tiny Model Lab", "Small language models, shown step by step"), ("AI", "x", "prompt_ledger", "Prompt Ledger", "What worked, what failed, and why"), ("Technology", "tt", "fix.it.farida", "Fix It Farida", "Phone and laptop repairs in Swahili"), ("Technology", "ig", "cable.cupboard", "Cable Cupboard", "Old hardware, explained"), ("Books", "th", "ferry.reads", "Ferry Reads", "Short novels for short trips"), ("Data & analytics", "x", "honest_axis", "Honest Axis", "Charts redrawn without the tricks"), ("Football", "tt", "tanga.touchline", "Tanga Touchline", "Local match days, pitch side")]
+        .map { Suggestion(p: $0.1, h: $0.2, n: $0.3, y: $0.4, t: [$0.0]) }
 
     // MARK: Deciding
 

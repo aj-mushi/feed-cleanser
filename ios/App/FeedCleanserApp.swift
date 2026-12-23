@@ -25,12 +25,18 @@ struct Session: Identifiable { let id = UUID(); var ids: [String] }
 struct RootView: View {
     @Environment(FeedStore.self) private var store
     @State private var session: Session?
+    @State private var tab = Place.home
+    enum Place: Hashable { case home, clean, discover, insights, bring }
+    /// iOS 27 sets one tab apart from the others. On iOS 26 it is an ordinary tab.
+    private var apart: TabRole? { if #available(iOS 27.0, *) { .prominent } else { nil } }
     var body: some View {
         // Functional layer: the system tab bar is Liquid Glass already.
-        TabView {
-            Tab("Home", systemImage: "house") { HomeView(session: $session) }
-            Tab("Clean", systemImage: "rectangle.stack") { CleanListView(session: $session) }.badge(store.offTopic.count)
-            Tab("Insights", systemImage: "chart.bar") { InsightsView() }
+        TabView(selection: $tab) {
+            Tab("Home", systemImage: "house", value: Place.home) { HomeView(session: $session) }
+            Tab("Clean", systemImage: "rectangle.stack", value: Place.clean) { CleanListView(session: $session) }.badge(store.offTopic.count)
+            Tab("Discover", systemImage: "safari", value: Place.discover) { DiscoverView() }
+            Tab("Insights", systemImage: "chart.bar", value: Place.insights) { InsightsView() }
+            Tab("Import", systemImage: "plus", value: Place.bring, role: apart) { ImportView { tab = .home } }
         }
         .fullScreenCover(item: $session) { CleanSessionView(ids: $0.ids) }
     }

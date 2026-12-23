@@ -9,6 +9,7 @@ Sign-in needs `feedcleanser://auth` in Supabase, under Authentication, URL Confi
 | `App/Model/Account.swift` | The web app's scoring rules, in Swift. Tests compare the two on every case |
 | `App/Model/BubbleEngine.swift` | Moves the bubbles |
 | `App/Model/Backend.swift` | Sign-in and reading the saved list. No code here writes to it, and a test checks that |
+| `App/Model/ListReader.swift`, `ShotReader.swift` | Read exports and screenshots on the iPhone |
 | `App/Views/` | Home, the Clean session, the Clean list and Insights |
 | `Tools/fixtures.mjs` | Writes the sample and the expected answers from `web/core.js` |
 

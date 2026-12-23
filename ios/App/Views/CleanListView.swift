@@ -13,7 +13,7 @@ struct CleanListView: View {
                     ForEach(rows) { a in row(a) }
                 } header: {
                     Picker("Show", selection: $pile) { ForEach(Pile.allCases, id: \.self) { Text("\($0.rawValue) \(count($0))").tag($0) } }.pickerStyle(.segmented).textCase(nil).listRowInsets(.init(top: 4, leading: 0, bottom: 12, trailing: 0))
-                } footer: { if pile == .queue && !rows.isEmpty { Text(store.isLive ? "This version is read only, so this queue is not saved yet." : "Unfollow each one in its app, then tick it here.") } }
+                } footer: { if pile == .queue && !rows.isEmpty { Text(store.isReal ? "This version is read only, so this queue is not saved yet." : "Unfollow each one in its app, then tick it here.") } }
             }
             .overlay { if rows.isEmpty { ContentUnavailableView(pile == .review ? "All reviewed" : "Nothing here yet", systemImage: pile == .review ? "checkmark.circle" : "tray") } }
             .scrollContentBackground(.hidden).background(Color(.mist).ignoresSafeArea())

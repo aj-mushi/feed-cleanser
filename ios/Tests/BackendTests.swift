@@ -21,7 +21,7 @@ final class BackendTests: XCTestCase {
 
     static let token = #"{"access_token":"new-access","refresh_token":"new-refresh","expires_in":3600,"user":{"email":"sample@example.com","user_metadata":{"full_name":"Sample Person"}}}"#
     static let docs = #"""
-    [{"path":"me","body":{"demo":false,"taste":{"w":{"AI":1,"Gossip":-1,"Chess":1,"Odd":"x"},"custom":["Chess"],"rules":{"back":true},"run":{"ids":[]}}}},
+    [{"path":"me","body":{"demo":false,"taste":{"w":{"AI":1,"Gossip":-1,"Chess":1,"Odd":"x"},"custom":["Chess"],"rules":{"back":true},"run":{"ids":[]}},"sugs":[{"p":"ig","h":"saved.tip","n":"Saved","y":"Why","t":["AI"],"at":1},{"p":"ig","h":"used","t":["AI"],"s":"done"},{"p":4}]}},
      {"path":"a3","body":{"rows":[{"p":"ig","h":"One","n":"","f":1,"b":0,"c":3,"k":"public","t":["Chess"],"at":1,"g":"m","r":"TZ","y":"Plays"},{"p":"ig","h":"two","n":"Two","f":1,"b":0,"c":3,"k":"public","t":["Gossip"],"at":1},{"p":"ig","h":5},{"p":"myspace","h":"old","f":1}]}},
      {"path":"a9","body":{"rows":[{"p":"ig","h":"friend","f":1,"b":1,"c":3,"k":"public","t":["Gossip"]},{"p":"ig","h":"fan","f":0,"b":1},{"p":"ig","h":"ONE","f":1}]}}]
     """#
@@ -43,11 +43,21 @@ final class BackendTests: XCTestCase {
         await store.open()
         XCTAssertEqual(store.phase, .live); XCTAssertEqual([store.accounts.count, store.following.count], [4, 3], "a damaged row, an unknown platform and a repeat are skipped")
         XCTAssertEqual(store.offTopic.map(\.id), ["ig:two"], "an account that follows back is protected by the saved rule")
-        XCTAssertTrue(store.topics.contains("Chess")); XCTAssertEqual(store.judge(store.account("ig:one")!).verdict, .fits); XCTAssertEqual(store.tally.score, 50); XCTAssertEqual(store.firstName, "Sample")
+        XCTAssertTrue(store.topics.contains("Chess")); XCTAssertEqual(store.judge(store.account("ig:one")!).verdict, .fits); XCTAssertEqual(store.tally.score, 50); XCTAssertEqual(store.firstName, "Sample"); XCTAssertEqual(store.suggestions.map(\.h), ["saved.tip"])
         // Deciding, undoing and correcting never contact the server.
         let n = Stub.log.count; store.decide("ig:two", .queue); store.undo(); store.correct("ig:two", topics: ["AI"]); XCTAssertEqual(Stub.log.count, n)
         await store.open(); XCTAssertTrue(Stub.log.filter { !$0.path.contains("/auth/") }.allSatisfy { $0.method == "GET" && $0.path == "/rest/v1/documents" && $0.query.contains("vault") && $0.auth == "Bearer new-access" })
         await store.signOut(); XCTAssertNil(m.kept); XCTAssertEqual(store.phase, .sample); XCTAssertEqual(store.accounts.count, 60)
+    }
+    @MainActor func testFindingAccounts() async {
+        let (b, _) = make(login(900)); let store = FeedStore(backend: b)
+        var answer = (200, #"{"data":[{"h":"@New.One","n":"New","y":"Good"},{"h":"one","n":"Followed"},{"h":"bad name"},{"h":"new.one"}]}"#)
+        Stub.reply = { $0.url!.path().contains("functions") ? answer : (200, Self.docs) }
+        let refused = await store.find("AI", .ig); XCTAssertEqual(refused, "Sign in to find real accounts."); XCTAssertTrue(Stub.log.isEmpty)
+        await store.open(); let said = await store.find("AI", .ig)
+        XCTAssertTrue(said.hasPrefix("1 found"), said); XCTAssertEqual(store.suggestions.map(\.h), ["New.One", "saved.tip"]); XCTAssertEqual(Stub.log.last?.path, "/functions/v1/ai")
+        answer = (429, #"{"error":"daily_limit"}"#); let limit = await store.find("AI", .ig); XCTAssertTrue(limit.contains("limit for today"))
+        store.dismiss(store.suggestions[0]); XCTAssertEqual(store.suggestions.count, 1)
     }
     @MainActor func testOldLoginIsRenewedOnce() async throws {
         let (b, m) = make(login(-5)); Stub.reply = { $0.url!.path().contains("token") ? (200, Self.token) : (200, Self.docs) }

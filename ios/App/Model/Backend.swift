@@ -2,11 +2,11 @@ import CryptoKit
 import Foundation
 
 /// What the app reads from the person's saved list.
-struct RemoteFeed: Equatable { var accounts: [Account]; var weights: [String: Int]; var custom: [String]; var back: Bool }
+struct RemoteFeed: Equatable { var accounts: [Account]; var weights: [String: Int]; var custom: [String]; var back: Bool; var suggestions: [Suggestion] = [] }
 
 struct Login: Codable, Equatable { var access, refresh: String; var expires: Date; var email, name: String }
 
-enum BackendError: Error { case signedOut, offline, notAllowed(String) }
+enum BackendError: Error { case signedOut, offline, limit, busy, notAllowed(String) }
 
 /// The same login and saved list as the web app. This version can only read the list: there is no code here that writes to it.
 @MainActor
@@ -72,23 +72,38 @@ final class Backend {
         return try Self.read(data)
     }
 
+    /// Asks the web app's own AI server for accounts. It uses the same daily allowance and stores nothing in the list.
+    func suggest(_ topic: String, _ p: Platform, less: [String], old: [String], topics: [String]) async throws -> [Suggestion] {
+        struct Ask: Encodable { struct Args: Encodable { var p, t, x: String; var less, old, topics: [String] }; var task = "suggest"; var args: Args }
+        struct Item: Decodable { var h: String; var n, y: String? }
+        struct Reply: Decodable { var data: [Item]?; var error: String? }
+        if let l = login, l.expires < .now + 60 { try await token("refresh_token", ["refresh_token": l.refresh]) }
+        guard let login else { throw BackendError.signedOut }
+        var r = request("functions/v1/ai", []); r.httpMethod = "POST"; r.timeoutInterval = 60
+        r.setValue("Bearer " + login.access, forHTTPHeaderField: "Authorization"); r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        r.httpBody = try JSONEncoder().encode(Ask(args: .init(p: p.rawValue, t: topic, x: "", less: less, old: old, topics: topics)))
+        let (data, status) = try await send(r), reply = try? JSONDecoder().decode(Reply.self, from: data)
+        guard status == 200, let items = reply?.data else { throw switch reply?.error { case "daily_limit": BackendError.limit; case "busy": BackendError.busy; default: BackendError.offline } }
+        return items.map { Suggestion(p: p.rawValue, h: $0.h, n: $0.n.map { String($0.prefix(80)) }, y: $0.y.map { String($0.prefix(160)) }) }
+    }
+
     /// One damaged row is skipped, so it can never hide the rest of the list.
     nonisolated static func read(_ data: Data) throws -> RemoteFeed {
         struct Lossy<T: Decodable>: Decodable { var value: T?; init(from d: Decoder) throws { value = try? T(from: d) } }
         struct Rules: Decodable { var back: Bool? }
         struct Taste: Decodable { var w: [String: Lossy<Int>]?; var custom: [Lossy<String>]?; var rules: Rules? }
-        struct Body: Decodable { var rows: [Lossy<Account>]?; var taste: Taste? }
+        struct Body: Decodable { var rows: [Lossy<Account>]?; var taste: Taste?; var sugs: [Lossy<Suggestion>]? }
         struct Doc: Decodable { var path: String; var body: Body }
         var out = RemoteFeed(accounts: [], weights: [:], custom: [], back: false), seen = Set<String>()
         for d in try JSONDecoder().decode([Lossy<Doc>].self, from: data).compactMap(\.value) {
-            if d.path == "me" { out.weights = d.body.taste?.w?.compactMapValues(\.value) ?? [:]; out.custom = d.body.taste?.custom?.compactMap(\.value) ?? []; out.back = d.body.taste?.rules?.back ?? false }
+            if d.path == "me" { out.weights = d.body.taste?.w?.compactMapValues(\.value) ?? [:]; out.custom = d.body.taste?.custom?.compactMap(\.value) ?? []; out.back = d.body.taste?.rules?.back ?? false; out.suggestions = d.body.sugs?.compactMap(\.value).filter { Platform(rawValue: $0.p) != nil } ?? [] }
             else if d.path.hasPrefix("a") { for a in d.body.rows?.compactMap(\.value) ?? [] where Platform(rawValue: a.p) != nil && !a.h.isEmpty && seen.insert(a.id).inserted { out.accounts.append(a) } }
         }
         return out
     }
 
     private func request(_ path: String, _ query: [URLQueryItem]) -> URLRequest {
-        var r = URLRequest(url: Self.url.appending(path: path).appending(queryItems: query), timeoutInterval: 25); r.setValue(Self.key, forHTTPHeaderField: "apikey"); return r
+        var r = URLRequest(url: query.isEmpty ? Self.url.appending(path: path) : Self.url.appending(path: path).appending(queryItems: query), timeoutInterval: 25); r.setValue(Self.key, forHTTPHeaderField: "apikey"); return r
     }
     private func send(_ r: URLRequest) async throws -> (Data, Int) {
         do { let (d, x) = try await session.data(for: r); return (d, (x as? HTTPURLResponse)?.statusCode ?? 0) } catch { throw BackendError.offline }

@@ -25,7 +25,7 @@ struct CleanSessionView: View {
                         ZStack {
                             ForEach(stack.reversed()) { a in
                                 let top = a.id == current.id
-                                AccountCard(account: a, judgement: store.judge(a), evidence: Rules.evidence(a), link: store.isLive ? a.platform.page(a.h) : nil)
+                                AccountCard(account: a, judgement: store.judge(a), evidence: Rules.evidence(a), link: store.isReal ? a.platform.page(a.h) : nil)
                                     .scaleEffect(top ? 1 : 0.94 + 0.06 * lift).offset(top ? offset : .zero)
                                     .rotationEffect(.degrees(top ? offset.width / 26 : 0), anchor: .bottom)
                                     .accessibilityHidden(!top)
@@ -120,7 +120,7 @@ struct CleanSessionView: View {
             HStack(spacing: 22) {
                 total(.queue, "person.badge.minus", "queued"); total(.keep, "checkmark", "kept"); total(.protect, "checkmark.shield", "protected")
             }
-            Text(store.isLive ? "Not saved yet. Your list and your platforms have not changed." : "Nothing has changed on any platform yet.").font(.subheadline).foregroundStyle(Color(.quiet)).multilineTextAlignment(.center)
+            Text(store.isReal ? "Not saved yet. Your list and your platforms have not changed." : "Nothing has changed on any platform yet.").font(.subheadline).foregroundStyle(Color(.quiet)).multilineTextAlignment(.center)
             Button { dismiss() } label: { Text("Finish").font(.headline).padding(.horizontal, 18).padding(.vertical, 6) }
                 .buttonStyle(.glassProminent).tint(Color(.signal)).foregroundStyle(.white).padding(.top, 6)
         }

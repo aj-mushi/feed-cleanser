@@ -35,6 +35,13 @@ final class Journey: XCTestCase {
         let big = start(["-bigSample"]); XCTAssertTrue(bubble(big, "People").waitForExistence(timeout: 20)); sleep(2); shot("16-big-home")
         bubble(big, "Gossip").tap(); sleep(2); shot("17-big-topic"); bubble(big, "clean").tap(); XCTAssertTrue(big.buttons["action-Queue"].waitForExistence(timeout: 5)); sleep(1); shot("18-big-clean")
     }
+    func test7DiscoverAndImport() {
+        let app = start(["-sampleImport"]); XCTAssertTrue(bubble(app, "clean").waitForExistence(timeout: 20)); app.tabBars.buttons["Discover"].tap()
+        XCTAssertTrue(app.buttons["Not for me"].firstMatch.waitForExistence(timeout: 5)); sleep(1); shot("19-discover")
+        let n = app.buttons.matching(identifier: "Not for me").count; app.buttons["Not for me"].firstMatch.tap(); sleep(1); XCTAssertEqual(app.buttons.matching(identifier: "Not for me").count, n - 1)
+        app.tabBars.buttons["Import"].tap(); XCTAssertTrue(app.staticTexts["What will change"].waitForExistence(timeout: 5) || app.staticTexts["WHAT WILL CHANGE"].exists); sleep(1); shot("20-import-review")
+        app.buttons["TikTok"].tap(); sleep(1); shot("21-import"); app.buttons["X"].tap(); sleep(1); XCTAssertFalse(app.buttons["File"].isEnabled)
+    }
     func test3Dark() {
         let app = start(["-look", "dark"]); let clean = bubble(app, "clean"); XCTAssertTrue(clean.waitForExistence(timeout: 20)); sleep(2); shot("11-home-dark"); clean.tap()
         XCTAssertTrue(app.buttons["action-Queue"].waitForExistence(timeout: 5)); sleep(1); shot("12-clean-dark")
