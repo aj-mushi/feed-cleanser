@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Feed Cleanser</title>
+<base href="../">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="new/manifest.webmanifest"><link rel="icon" href="new/icon-192.png"><link rel="apple-touch-icon" href="new/icon-192.png">
+<meta name="theme-color" content="#F0F2F5"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Feed Cleanser">
+<link rel="preload" href="new/inter-display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="new/app.css">
+</head><body>
+<div id="app" inert>
+  <main id="home" class="view"></main>
+  <main id="clean" class="view" hidden></main>
+  <main id="discover" class="view" hidden></main>
+  <main id="insights" class="view" hidden></main>
+  <main id="import" class="view" hidden></main>
+  <nav id="tabs" aria-label="Main"></nav>
+  <section id="panel" hidden></section>
+  <div id="toast" role="status" hidden></div>
+</div>
+<dialog id="dlg" aria-labelledby="dlgT"></dialog>
+<div id="gate"><div class="orbs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="gin">
+  <h1>Feed<br>Cleanser</h1><p id="gateLoad">Opening</p>
+  <div id="gIn" hidden><button class="cta" id="gGoogle"><svg><use href="new/icons.svg#google-logo"/></svg>Continue with Google</button><span id="gOr"></span>
+    <form id="gMail"><input id="gEmail" type="email" autocomplete="email" required placeholder="Email" aria-label="Email"><button class="round glass" id="gSend" aria-label="Sign in by email"><svg><use href="new/icons.svg#arrow-right"/></svg></button></form>
+    <form id="gCode" hidden><input id="gDigits" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="Code from the email" aria-label="Code from the email"><button class="round solid" id="gCheck" aria-label="Sign in"><svg><use href="new/icons.svg#check-b"/></svg></button><button type="button" class="link" id="gBack">Use another email</button></form></div>
+  <p id="gateMsg" role="status"></p><button class="link" id="gLook" hidden>Look around with sample accounts</button><p class="tiny">Never asks for your social media passwords. <a href="privacy.html">Privacy</a></p></div></div>
+<script defer src="vendor/supabase.js"></script><script defer src="config.js"></script><script defer src="new/gate.js"></script>
+</body></html>
