@@ -7,6 +7,10 @@ def serve(folder):
     class H(http.server.SimpleHTTPRequestHandler):
         def __init__(s, *a, **k): super().__init__(*a, directory=folder, **k)
         def log_message(s, *a): pass
+        # The page's policy names the real database. The tests use a stand-in address, so it is swapped here and nowhere else.
+        def do_GET(s):
+            if not s.path.split('?')[0].split('#')[0].endswith('/new/'): return super().do_GET()
+            b = open(folder + '/new/index.html', encoding='utf8').read().replace('bwntobiodvymjtawudmu', 'demo').encode(); s.send_response(200); s.send_header('Content-Type', 'text/html; charset=utf-8'); s.send_header('Content-Length', str(len(b))); s.end_headers(); s.wfile.write(b)
         def end_headers(s): s.send_header('Cache-Control', 'no-store'); super().end_headers()
     s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H); threading.Thread(target=s.serve_forever, daemon=True).start(); return 'http://127.0.0.1:%d/' % s.server_port
 b64 = lambda o: base64.urlsafe_b64encode(json.dumps(o).encode()).decode().rstrip('=')

@@ -76,7 +76,7 @@ async function keepPoint(why) {
 }
 function applyBackup(b) {
   if (b?.app !== 'feed-cleanser' || !Array.isArray(b.accounts)) throw Error('bad');
-  taste = {w: b.taste?.w || {}, custom: b.taste?.custom || [], rules: b.taste?.rules || {}, ...(b.taste?.profiles && {profiles: b.taste.profiles}), ...(b.taste?.past && {past: b.taste.past}), ...Object.fromEntries(['act', 'recs', 'no', 'log', 'rem', 'hi'].filter(k => b.taste?.[k]).map(k => [k, b.taste[k]]))}; counts = b.counts || {}; sugs = b.sugs || [];
+  taste = {w: b.taste?.w || {}, custom: b.taste?.custom || [], rules: b.taste?.rules || {}, ...(b.taste?.profiles && {profiles: b.taste.profiles}), ...(b.taste?.past && {past: b.taste.past}), ...Object.fromEntries(['act', 'recs', 'no', 'log', 'rem', 'hi', 'mix', 'days'].filter(k => b.taste?.[k]).map(k => [k, b.taste[k]]))}; counts = b.counts || {}; sugs = b.sugs || [];
   const rows = b.accounts.filter(a => PLATFORMS[a?.p] && cleanHandle(a.h, a.p)); if (rows.length) { demo = false; for (const a of rows) applyDirectory(a); acc = new Map(rows.map(a => [idOf(a.p, a.h), a])); }
   dials.order = null; touch('me', ...(demo ? [] : Array.from({length: BUCKETS}, (_, i) => 'a' + i)));
 }

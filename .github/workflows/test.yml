@@ -1,0 +1,31 @@
+# Runs every test on each pull request and each change to main. Nothing is published and no secrets are used.
+name: Tests
+on:
+  pull_request:
+  push: {branches: [main]}
+permissions: {contents: read}
+concurrency: {group: 'tests-${{ github.ref }}', cancel-in-progress: true}
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: npm install --no-save --no-package-lock @electric-sql/pglite@0.6.4
+      - run: node --test tests/*.test.mjs
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - run: pip install playwright==1.63.0 && playwright install --with-deps chromium
+      - run: npm install --no-save --no-package-lock axe-core@4.14.1
+      - name: New design
+        run: |
+          code=0
+          for t in know preview start totals mix taps; do echo "== $t"; python3 tests/browser/$t.py || code=1; done
+          exit $code
+        env: {AXE: node_modules/axe-core/axe.min.js}

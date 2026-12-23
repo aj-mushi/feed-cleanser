@@ -4,7 +4,7 @@ const db = new PGlite();
 await db.exec(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.uid', true), '')::uuid $$; grant usage on schema auth, public to anon, authenticated, service_role; grant execute on function auth.uid() to anon, authenticated; create publication supabase_realtime;
 insert into auth.users values ('${A}'), ('${B}');`);
-for (const f of ['20261222073102_feed_cleanser', '20261222073225_close_guard_function', '20261222075806_waits_do_not_count', '20261223134000_thirty_ai_requests_a_day']) await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'));
+for (const f of ['20261222073102_feed_cleanser', '20261222073225_close_guard_function', '20261222075806_waits_do_not_count', '20261223134000_thirty_ai_requests_a_day', '20261223150000_missing_accounts']) await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'));
 const as = async (role, uid, sql, args) => { await db.exec(`reset role; select set_config('request.uid', '${uid || ''}', false); set role ${role}`); try { return (await db.query(sql, args)).rows; } finally { await db.exec('reset role'); } };
 const put = "insert into public.documents(path, body) values ($1, $2) on conflict (user_id, path) do update set body = excluded.body";
 test('people reach only their own documents', async () => {
@@ -24,3 +24,11 @@ test('the daily allowance stops at the limit', async () => { const r = []; for (
   await db.exec('update public.ai_usage set waits = 200'); await as('service_role', '', `select public.give_back_ai_turn('${A}')`); assert.equal((await as('service_role', '', `select public.take_ai_turn('${A}', 3) as ok`))[0].ok, false); });
 test('deleting an account removes everything of theirs and nothing else', async () => { await as('authenticated', A, 'select public.delete_my_account()'); assert.deepEqual((await db.query('select user_id from public.documents')).rows.map(r => r.user_id), [B]); assert.equal((await db.query(`select * from auth.users`)).rows.length, 1); assert.equal((await db.query('select * from public.ai_usage')).rows.length, 0); });
 test('nobody gets more than 30 AI requests a day', async () => { const U = '00000000-0000-0000-0000-00000000000c'; await db.exec(`insert into auth.users values ('${U}')`); let n = 0; for (let i = 0; i < 35; i++) n += (await as('service_role', '', `select public.take_ai_turn('${U}', 90) as ok`))[0].ok; assert.equal(n, 30); });
+test('an account is hidden only after three different people report it', async () => {
+  const P = [1, 2, 3].map(n => `00000000-0000-0000-0000-0000000000d${n}`); for (const u of P) await db.exec(`insert into auth.users values ('${u}')`);
+  const tell = (u, h) => as('service_role', '', `select public.report_missing('${u}', 'ig', '${h}') as ok`), hidden = async () => (await as('service_role', '', `select * from public.missing_accounts('ig', array['made.up', 'real.one'])`)).length;
+  for (let i = 0; i < 5; i++) await tell(P[0], 'Made.Up'); assert.equal(await hidden(), 0, 'one person cannot'); await tell(P[1], 'made.up'); assert.equal(await hidden(), 0); await tell(P[2], 'made.up'); assert.equal(await hidden(), 1);
+  await db.exec(`delete from auth.users where id = '${P[2]}'`); assert.equal(await hidden(), 0, 'deleting an account removes its reports');
+  for (let i = 0; i < 60; i++) await tell(P[0], 'x' + i); assert.equal((await tell(P[0], 'more'))[0].ok, false); assert.equal((await db.query(`select count(*)::int n from public.missing_reports where user_id = '${P[0]}'`)).rows[0].n, 50);
+  for (const q of ['select * from public.missing_reports', `select public.report_missing('${P[0]}', 'ig', 'a')`, `select public.missing_accounts('ig', array['a'])`]) for (const r of ['authenticated', 'anon']) await assert.rejects(as(r, P[0], q), /permission denied/);
+});

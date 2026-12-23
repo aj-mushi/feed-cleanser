@@ -55,12 +55,12 @@ function readActivity(name, text, out) {
 }
 const noActivity = () => ({who: new Map(), close: new Set(), n: 0, missed: 0, from: Infinity, to: 0});
 // Opens only the activity files inside a ZIP. Messages, photos and searches are never opened.
-async function zipActivity(file, out) {
+async function zipActivity(file, out, left = {n: 400e6}) {
   const view = async (at, n) => new DataView(await file.slice(at, at + n).arrayBuffer()), tail = Math.min(file.size, 65557), end = await view(file.size - tail, tail); let i = tail - 22; while (i >= 0 && end.getUint32(i, true) !== 0x06054b50) i--; if (i < 0) return out;
   const size = end.getUint32(i + 12, true), dir = await view(end.getUint32(i + 16, true), Math.min(size, 32e6)), dec = new TextDecoder();
   for (let at = 0; at + 46 <= dir.byteLength && dir.getUint32(at, true) === 0x02014b50;) {
     const len = dir.getUint16(at + 28, true), path = dec.decode(new Uint8Array(dir.buffer, at + 46, len)), raw = dir.getUint32(at + 24, true);
-    if (ACTIVITY.test(path) && !/threads/i.test(path) && !path.startsWith('__MACOSX') && raw < 2e8) { const off = dir.getUint32(at + 42, true), h = await view(off, 30), from = off + 30 + h.getUint16(26, true) + h.getUint16(28, true); let s = file.slice(from, from + dir.getUint32(at + 20, true)).stream(); if (dir.getUint16(at + 10, true) === 8) s = s.pipeThrough(new DecompressionStream('deflate-raw')); readActivity(path, await new Response(s).text(), out); }
+    if (ACTIVITY.test(path) && !/threads/i.test(path) && !path.startsWith('__MACOSX') && raw < 2e8) { const off = dir.getUint32(at + 42, true), h = await view(off, 30), from = off + 30 + h.getUint16(26, true) + h.getUint16(28, true); let s = file.slice(from, from + dir.getUint32(at + 20, true)).stream(); if (dir.getUint16(at + 10, true) === 8) s = s.pipeThrough(new DecompressionStream('deflate-raw')); readActivity(path, await textUpTo(s, left), out); }
     at += 46 + len + dir.getUint16(at + 30, true) + dir.getUint16(at + 32, true);
   }
   return out;

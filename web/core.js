@@ -175,7 +175,12 @@ function readText(name, text, p) {
   return out;
 }
 // Reads the ZIP directory and only the follower files, so a large media export stays fast.
-async function readZip(file, p) {
+// Counts what really comes out while unpacking, because a crafted ZIP can claim to be small.
+async function textUpTo(stream, left) {
+  const r = stream.getReader(), dec = new TextDecoder(); let s = '';
+  for (;;) { const {done, value} = await r.read(); if (done) return s + dec.decode(); left.n -= value.length; if (left.n < 0) { r.cancel().catch(() => {}); throw Error('That ZIP unpacks to far more than an export should, so it was not read.'); } s += dec.decode(value, {stream: true}); }
+}
+async function readZip(file, p, most = 300e6) {
   const bad = 'This ZIP could not be opened. Unzip it and drop the following file itself.';
   const view = async (at, n) => { if (at < 0 || at + n > file.size) throw Error(bad); return new DataView(await file.slice(at, at + n).arrayBuffer()); };
   const tail = Math.min(file.size, 65557), end = await view(file.size - tail, tail);
@@ -193,13 +198,13 @@ async function readZip(file, p) {
     at += 46 + len + dir.getUint16(at + 30, true) + dir.getUint16(at + 32, true);
   }
   if (!found.length) throw Error('No ' + PLATFORMS[p].name + ' following list in this ZIP. Check that the platform chosen above matches the file.');
-  const json = found.some(f => /json$/i.test(f.name)), out = [];
+  const left = {n: most}, json = found.some(f => /json$/i.test(f.name)), out = [];
   for (const f of found.filter(f => !json || /json$/i.test(f.name)).slice(0, 100)) {
     if (f.raw > 200e6) throw Error(bad);
     const h = await view(f.at, 30), from = f.at + 30 + h.getUint16(26, true) + h.getUint16(28, true);
     let s = file.slice(from, from + f.bytes).stream();
     if (f.how === 8) s = s.pipeThrough(new DecompressionStream('deflate-raw'));
-    out.push(readText(f.name, await new Response(s).text(), p));
+    out.push(readText(f.name, await textUpTo(s, left), p));
   }
   return out;
 }
@@ -248,4 +253,4 @@ function merge3(base, mine, theirs) {
 }
 const byId = b => Object.fromEntries((b?.rows || []).filter(a => a && typeof a.h === 'string').map(a => [idOf(a.p, a.h), a]));
 const mergeDoc = (base, mine, theirs) => mine?.rows ? {rows: Object.values(merge3(byId(base), byId(mine), byId(theirs)))} : merge3(base, mine, theirs);
-if (typeof module !== 'undefined') module.exports = {merge3, mergeDoc, PLATFORMS, TOPICS, START, DIRECTORY, EVIDENCE, applyDirectory, evidenceOf, confirmed, canBulk, addReading, readingOf, observed, planImport, judge, tally, cleanHandle, readText, readZip, mergeReads, applyImport, idOf, bucketOf};
+if (typeof module !== 'undefined') module.exports = {merge3, mergeDoc, PLATFORMS, TOPICS, START, DIRECTORY, EVIDENCE, applyDirectory, evidenceOf, confirmed, canBulk, addReading, readingOf, observed, planImport, judge, tally, cleanHandle, readText, readZip, textUpTo, mergeReads, applyImport, idOf, bucketOf};
