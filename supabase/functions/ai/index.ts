@@ -22,5 +22,7 @@ Deno.serve((req) => serveAi(req, {
     const { data } = await admin.from("known_accounts").select("platform,handle,topics,name,about").in("handle", rows.map((r) => r.h.toLowerCase())).gt("read_at", since);
     return new Map((data ?? []).map((k) => [k.platform + ":" + k.handle, k]));
   },
+  report: async (user: string, p: string, h: string) => must(await admin.rpc("report_missing", { p_user: user, p_platform: p, p_handle: h })),
+  missing: async (p: string, handles: string[]) => (must(await admin.rpc("missing_accounts", { p_platform: p, p_handles: handles })) ?? []) as string[],
   remember: async (list: object[]) => { must(await admin.from("known_accounts").upsert(list.map((x) => ({ ...x, read_at: new Date().toISOString() })))); },
 }));
