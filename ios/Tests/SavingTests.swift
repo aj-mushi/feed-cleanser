@@ -51,7 +51,7 @@ final class SavingTests: XCTestCase {
         Cloud.fill(Self.rows); let s = await open(); XCTAssertEqual(s.phase, .live); XCTAssertTrue(Cloud.writes.isEmpty)
         s.decide("ig:one", .queue); XCTAssertEqual(s.saving, .busy); await s.flush(); let r = Cloud.row("ig:one")!
         XCTAssertEqual(r["d"] as? String, "queue"); XCTAssertEqual((r["future"] as? [String: Bool])?["kept"], true); XCTAssertEqual([r["at"] as? Int, r["b"] as? Int], [5, 0]); XCTAssertEqual(r["r"] as? String, "TZ"); XCTAssertEqual(Cloud.writes.count, 1); XCTAssertEqual(s.saving, .saved)
-        s.undo(); await s.flush(); XCTAssertEqual(Cloud.row("ig:one")?["d"] as? String ?? "", "")
+        s.undo(); await s.flush(); XCTAssertEqual(Cloud.row("ig:one")?["d"] as? String ?? "", ""); s.decide("ig:one", .protect); await s.flush(); s.undo(); await s.flush(); XCTAssertNil(Cloud.row("ig:one")?["pr"])
         s.decide("ig:two", .done); await s.flush(); XCTAssertGreaterThan(Cloud.row("ig:two")?["at2"] as? Int ?? 0, 1_000_000_000_000)
         s.correct("ig:one", topics: ["Gossip"]); await s.flush(); let o = Cloud.row("ig:one")?["o"] as? [String: Any]; XCTAssertEqual(o?["t"] as? [String], ["AI"], "the AI's answer is kept for undoing"); XCTAssertEqual(Cloud.row("ig:one")?["m"] as? Int, 1)
         let again = await open(); XCTAssertEqual(again.account("ig:two")?.decision, "done"); XCTAssertEqual(again.account("ig:one")?.topics, ["Gossip"])

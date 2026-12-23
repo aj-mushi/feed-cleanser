@@ -2,7 +2,7 @@ import Foundation
 
 /// One account's change, as the fields that differ. Everything else in the saved row is left alone, including fields this app does not know.
 struct RowEdit: Codable, Equatable {
-    enum Field: Codable, Equatable { case text(String), number(Int), list([String]), none }
+    enum Field: Codable, Equatable { case text(String), number(Int), list([String]), removed }
     var p: String, h: String, set: [String: Field] = [:], gone = false, added = false
     var id: String { p + ":" + h.lowercased() }
 
@@ -10,11 +10,11 @@ struct RowEdit: Codable, Equatable {
         guard let one = new ?? old, old != new else { return nil }
         p = one.p; h = one.h; gone = new == nil; added = old == nil
         guard let new else { return }
-        func text(_ k: String, _ a: String?, _ b: String?) { if a != b { set[k] = b.map(Field.text) ?? .none } }
-        func number(_ k: String, _ a: Int?, _ b: Int?) { if a != b { set[k] = b.map(Field.number) ?? .none } }
+        func text(_ k: String, _ a: String?, _ b: String?) { if a != b { set[k] = b.map(Field.text) ?? Field.removed } }
+        func number(_ k: String, _ a: Int?, _ b: Int?) { if a != b { set[k] = b.map(Field.number) ?? Field.removed } }
         text("n", old?.n, new.n); text("y", old?.y, new.y); text("k", old?.k, new.k); text("d", old?.d, new.d); text("s", old?.s, new.s); text("g", old?.g, new.g); text("r", old?.r, new.r)
         number("f", old?.f, new.f); number("b", old?.b, new.b); number("c", old?.c, new.c); number("pr", old?.pr, new.pr); number("m", old?.m, new.m); number("km", old?.km, new.km)
-        if old?.t != new.t { set["t"] = new.t.map(Field.list) ?? Field.none }
+        if old?.t != new.t { set["t"] = new.t.map(Field.list) ?? Field.removed }
     }
 
     /// Changes the saved rows the way the web app would.
@@ -26,7 +26,7 @@ struct RowEdit: Codable, Equatable {
         var row = at.map { rows[$0] } ?? ["p": p, "h": h, "at": now]
         // The first correction keeps what the AI said, so it can be undone in the web app.
         if set["m"] == .number(1), row["o"] == nil, at != nil { row["o"] = ["t": row["t"] ?? [String](), "c": row["c"] ?? 0, "k": row["k"] ?? "", "s": row["s"] ?? ""]; row["s"] = nil }
-        for (k, v) in set { switch v { case .text(let x): row[k] = x; case .number(let x): row[k] = x; case .list(let x): row[k] = x; case .none: row[k] = nil } }
+        for (k, v) in set { switch v { case .text(let x): row[k] = x; case .number(let x): row[k] = x; case .list(let x): row[k] = x; case .removed: row[k] = nil } }
         if set["d"] == .text("done") { row["at2"] = now }
         if let at { rows[at] = row } else { rows.append(row) }
     }
