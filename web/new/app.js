@@ -40,15 +40,17 @@ let toastT;
 function showSaved(err) {
   const el = $('saved');
   if (el)
-    el.textContent = !store
-      ? 'Not signed in, so nothing is saved.'
-      : err || failing || !navigator.onLine
-        ? 'Offline. Changes are kept here and saved later.'
-        : dirty.size || saving
-          ? 'Saving'
-          : demo
-            ? 'Sample accounts. Import to begin.'
-            : `${plural(acc.size, 'account')} saved to your account`;
+    el.textContent = tr(
+      !store
+        ? 'Not signed in, so nothing is saved.'
+        : err || failing || !navigator.onLine
+          ? 'Offline. Changes are kept here and saved later.'
+          : dirty.size || saving
+            ? 'Saving'
+            : demo
+              ? 'Sample accounts. Import to begin.'
+              : `${plural(acc.size, 'account')} saved to your account`,
+    );
 }
 const isDark = () => look.theme === 'dark' || (look.theme !== 'light' && night.matches),
   night = matchMedia('(prefers-color-scheme: dark)');
@@ -274,15 +276,13 @@ function topicNodes(l) {
   ];
 }
 const accountNodes = l =>
-  l
-    .slice(0, 22)
-    .map(a => ({
-      id: idOf(a.p, a.h),
-      kind: J(a).v === 'off' ? 'off' : J(a).v === 'fits' ? 'fits' : 'neutral',
-      weight: 1,
-      label: `${nameOf(a)}, ${PLATFORMS[a.p].name}`,
-      html: `<b>${initials(a)}</b><span>${esc(nameOf(a))}</span>`,
-    }));
+  l.slice(0, 22).map(a => ({
+    id: idOf(a.p, a.h),
+    kind: J(a).v === 'off' ? 'off' : J(a).v === 'fits' ? 'fits' : 'neutral',
+    weight: 1,
+    label: `${nameOf(a)}, ${PLATFORMS[a.p].name}`,
+    html: `<b>${initials(a)}</b><span>${esc(nameOf(a))}</span>`,
+  }));
 function tapHome(id, at) {
   if (id === 'sort') return sortPanel({...at, y: at.y + $('hField').offsetTop});
   if (id === 'go') return session('go', {...at, y: at.y + $('hField').offsetTop});
@@ -712,6 +712,11 @@ function gap(t, from, ask = '') {
           });
         };
         const find = async () => {
+          // What leaves the phone is explained the first time. After that a request in your own words runs straight away.
+          if (ask && !taste.okAsk) {
+            taste.okAsk = 1;
+            touch('me');
+          }
           st.busy = true;
           finder();
           const got = await findAccounts(t, st.p, ask);
@@ -757,7 +762,7 @@ function gap(t, from, ask = '') {
             } else if (list().length) cards();
           };
         tank();
-        list().length ? cards() : finder();
+        list().length ? cards() : ask && taste.okAsk && sample ? find() : finder();
       },
     },
     from,
@@ -1208,8 +1213,9 @@ function profile() {
   <div><input id="myName" maxlength="30" value="${esc(name)}" placeholder="Your name" aria-label="Your name" autocomplete="given-name"></div>
   ${slide(['light', 'auto', 'dark'], look.theme, 'mode', k => `aria-label="${{light: 'Light', auto: 'Match my phone', dark: 'Dark'}[k]}">${i({light: 'sun', auto: 'circle-half', dark: 'moon'}[k])}`).replace('class="seg"', 'class="seg" style="margin:0"')}
   ${store ? totalsCard() : ''}
+  <div data-keep role="group" aria-label="Language">${slide(Object.keys(LANGS), lang, 'lang', k => `>${LANGS[k]}`).replace('class="seg"', 'class="seg" style="margin:0"')}</div>${lang === 'en' ? '' : '<p class="q s" style="margin:-6px 6px 0">Draft translation. Tell us what sounds wrong.</p>'}
   <div class="box"><label class="sumrow" style="min-height:54px">${i('shield-check')}Protect people who follow you<input type="checkbox" class="sw" id="rule" ${taste.rules?.back ? 'checked' : ''}></label></div>
-  ${store && !demo ? `<div class="box">${points.map(p => `<div class="item"><span class="av">${i('clock-counter-clockwise')}</span><span class="t"><b>${day(p.at)}</b><span class="q">${esc(p.why)}, ${fmt(p.n)}</span></span><button class="round" data-a="askpoint" data-k="${esc(p.id)}" aria-label="Restore ${day(p.at)}">${i('arrow-counter-clockwise')}</button></div>`).join('')}<button class="sumrow" data-a="point" style="width:100%;min-height:54px;color:var(--tint);font-weight:500">${i('bookmark-simple')}Save a restore point</button></div>` : ''}
+  ${store && !demo ? `<div class="box">${points.map(p => `<div class="item"><span class="av">${i('clock-counter-clockwise')}</span><span class="t"><b>${day(p.at)}</b><span class="q">${esc(tr(p.why))}, ${fmt(p.n)}</span></span><button class="round" data-a="askpoint" data-k="${esc(p.id)}" aria-label="Restore ${day(p.at)}">${i('arrow-counter-clockwise')}</button></div>`).join('')}<button class="sumrow" data-a="point" style="width:100%;min-height:54px;color:var(--tint);font-weight:500">${i('bookmark-simple')}Save a restore point</button></div>` : ''}
   <div class="tools"><button class="act" data-a="guide">${i('compass')}Set up</button><button class="act" data-a="remind" aria-pressed="${!!taste.rem}">${i('calendar-plus')}Reminder</button></div>
   <div class="tools"><button class="act" data-a="backup">${i('arrow-down')}Download</button><label class="act">${i('arrow-up')}Restore<input type="file" id="fBack" accept=".json"></label><button class="act" data-a="wipeask">${i('trash')}Delete</button></div>
   <div class="two">${u ? `<button class="cta plain" data-a="signout">${i('sign-out')}Sign out</button>` : `<button class="cta" data-a="signin">Sign in</button>`}<a class="cta plain" href="./">Current app</a></div>${u ? `<p class="q s" style="overflow-wrap:anywhere">${esc(u.mail)} · <a href="privacy.html">Privacy</a></p>` : ''}`,
@@ -1608,6 +1614,11 @@ const A = {
       toast('Removed. It will not be suggested again.');
       render();
     }
+  },
+  lang: async k => {
+    if (k === lang) return;
+    await flush();
+    setLang(k);
   },
   topics: topicsSheet,
   want: (k, el) => {

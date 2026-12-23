@@ -85,7 +85,7 @@ const closed = a => /^_*deleted_+/i.test(a.h);
 // a.e = {n: likes, comments and saves, t: the last one}. taste.act[platform] = {from, to, n} says the export was read, so silence means something.
 const acted = p => taste.act?.[p],
   quiet = a => !!acted(a.p) && !a.e && !!a.f,
-  month = t => new Date(t).toLocaleDateString(undefined, {month: 'short', year: 'numeric'});
+  month = t => new Date(t).toLocaleDateString(LOCALE, {month: 'short', year: 'numeric'});
 const reacts = a =>
   a.e
     ? `${fmt(a.e.n)} ${a.e.n === 1 ? 'reaction' : 'reactions'}, last ${month(a.e.t)}`

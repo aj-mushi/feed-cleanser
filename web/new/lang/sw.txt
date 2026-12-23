@@ -1,0 +1,604 @@
+# Feed Cleanser in Swahili. English | Swahili, one phrase on each line. A draft for Alvin to correct.
+# "#" is a number. "*" is anything else: a name, a date or a topic. They must appear in the same order, or as {1}, {2} to change the order.
+
+# Main words
+Home | Mwanzo
+Clean | Safisha
+Discover | Gundua
+Insights | Takwimu
+Import | Ingiza
+Profile | Wasifu
+Main | Menyu kuu
+Platform | Mtandao
+All platforms | Mitandao yote
+Back | Rudi
+Close | Funga
+Cancel | Ghairi
+Continue | Endelea
+Save | Hifadhi
+Saved | Imehifadhiwa
+Done | Tayari
+Finish | Maliza
+Skip | Ruka
+Yes | Ndiyo
+No | Hapana
+Not yet | Bado
+Not now | Sio sasa
+Later | Baadaye
+Undo | Tendua
+Add | Ongeza
+Remove | Ondoa
+Delete | Futa
+Deleted | Imefutwa
+Share | Shiriki
+Find | Tafuta
+More | Zaidi
+Less | Pungufu
+All | Zote
+None | Hakuna
+New | Mpya
+new | mpya
+Time | Saa
+Topic | Mada
+Topics | Mada
+All topics | Mada zote
+All # topics | Mada zote #
+Day | Siku
+Type | Andika
+File | Faili
+Screenshot | Picha ya skrini
+Screenshots | Picha za skrini
+Opening | Inafungua
+Looking | Inatafuta
+Reading | Inasoma
+Thinking | Inafikiri
+Getting ready | Inajiandaa
+Light | Mwanga
+Dark | Giza
+Light mode | Mwonekano wa mwanga
+Dark mode | Mwonekano wa giza
+Match my phone | Fuata simu yangu
+Language | Lugha
+Draft translation. Tell us what sounds wrong. | Tafsiri ya awali. Tuambie kisichosikika vizuri.
+
+# Sign in
+Continue with Google | Endelea na Google
+Email | Barua pepe
+Sign in | Ingia
+Sign out | Toka
+Sign in by email | Ingia kwa barua pepe
+Code from the email | Namba kutoka kwenye barua pepe
+Use another email | Tumia barua pepe nyingine
+Look around with sample accounts | Jaribu kwa akaunti za mfano
+Never asks for your social media passwords. | Haiombi kamwe nywila za mitandao yako.
+Privacy | Faragha
+Sign-in is not connected yet. You can still look around with sample accounts. | Kuingia bado hakujaunganishwa. Unaweza kujaribu kwa akaunti za mfano.
+We sent an email to *. Type the code in it, or open its link in this same browser. | Tumetuma barua pepe kwa *. Andika namba iliyomo, au fungua kiungo chake kwenye kivinjari hiki hiki.
+Please sign in again. | Tafadhali ingia tena.
+Sign in to find real accounts | Ingia ili kupata akaunti halisi
+Sign in to have the AI read them. | Ingia ili AI izisome.
+Sign in to have the AI turn a sentence into topics. | Ingia ili AI igeuze sentensi kuwa mada.
+Not signed in, so nothing is saved. | Hujaingia, kwa hiyo hakuna kinachohifadhiwa.
+Offline. Changes are kept here and saved later. | Hakuna mtandao. Mabadiliko yanatunzwa hapa na yatahifadhiwa baadaye.
+Saving | Inahifadhi
+Sample accounts. Import to begin. | Akaunti za mfano. Ingiza orodha yako kuanza.
+# account saved to your account | Akaunti # imehifadhiwa
+# accounts saved to your account | Akaunti # zimehifadhiwa
+Looking around | Unajaribu
+
+# Home
+of your feed fits you | ya mlisho wako inakufaa
+of the sample list fits you | ya orodha ya mfano inakufaa
+accounts followed | akaunti unazofuata
+Import to begin | Ingiza orodha kuanza
+# account | Akaunti #
+# accounts | Akaunti #
+*, # account | *, akaunti #
+*, # accounts | *, akaunti #
+# of # shown | # kati ya # zinaonekana
+Fits | Zinazokufaa
+Neutral | Za kawaida
+Off-topic | Nje ya mada
+Kept | Ulizobakiza
+Unclear | Hazieleweki
+Mixed or unclear | Mchanganyiko au hazieleweki
+Not read | Hazijasomwa
+Sort | Panga
+Sort # | Panga #
+Sort, # unclear | Panga, # hazieleweki
+Clean, # to review | Safisha, # za kukagua
+# to read | # za kusoma
+# of # | # kati ya #
+Stop reading | Acha kusoma
+Set up | Weka mipangilio
+* file ready? | Faili la * liko tayari?
+Read # account? | Isome akaunti #?
+Read # accounts? | Zisome akaunti #?
+Read # account | Imesoma akaunti #
+Read # accounts | Imesoma akaunti #
+Read them | Zisome
+Public records are checked first, on this phone. For the rest, usernames and display names go to Groq, the AI service. Nothing else is sent. | Kumbukumbu za umma zinaangaliwa kwanza, kwenye simu hii. Kwa zilizobaki, majina ya watumiaji na majina yanayoonekana yanakwenda Groq, huduma ya AI. Hakuna kingine kinachotumwa.
+Stopped. | Imesimamishwa.
+Checking records | Inaangalia kumbukumbu
+# official accounts recognised | Akaunti rasmi # zimetambuliwa
+
+# Score
+#% fits you | #% inakufaa
+fits you | inakufaa
+No score yet | Bado hakuna alama
+A score needs six in ten accounts read first. | Alama inahitaji akaunti sita kati ya kumi zisomwe kwanza.
+Fit what you want | Zinaendana na unachotaka
+About a topic you want more of | Zinahusu mada unayotaka zaidi
+Kept by you | Ulizobakiza
+Counted accounts | Akaunti zilizohesabiwa
+Left out: # person you know | Zimeachwa: mtu # unayemfahamu
+Left out: # people you know | Zimeachwa: watu # unaowafahamu
+Left out: # person you know, # not read | Zimeachwa: mtu # unayemfahamu, # hazijasomwa
+Left out: # people you know, # not read | Zimeachwa: watu # unaowafahamu, # hazijasomwa
+# + #, out of #, is | # + #, kati ya #, ni
+Without the # off-topic ones it would be #%. | Bila # zilizo nje ya mada ingekuwa #%.
+It measures who you follow, not what each app decides to show you. | Inapima unaowafuata, sio kile ambacho kila mtandao unaamua kukuonyesha.
+The violet bubbles add up to #. * | Jumla ya viputo vya zambarau ni #, kwa sababu akaunti moja inaweza kuwa kwenye mada zaidi ya moja, na nyingine zinahusu pia usichokitaka.
+How this is worked out | Jinsi inavyohesabiwa
+read more first | soma zaidi kwanza
+without the off-topic ones | bila zilizo nje ya mada
+
+# Clean
+to review | za kukagua
+to unfollow | za kuacha kufuata
+unfollowed | ulizoacha
+kept | ulizobakiza
+found | zimepatikana
+Review | Kagua
+Queue | Foleni
+To review, # | Za kukagua, #
+To unfollow, # | Za kuacha kufuata, #
+Unfollowed, # | Ulizoacha kufuata, #
+Kept, # | Ulizobakiza, #
+Select several | Chagua kadhaa
+Stop selecting | Acha kuchagua
+Select * | Chagua *
+Start cleaning | Anza kusafisha
+Name or topic | Jina au mada
+Search the accounts you follow | Tafuta kwenye akaunti unazofuata
+Queue to unfollow | Weka kwenye foleni ya kuacha kufuata
+Keep | Bakiza
+Protect | Linda
+Put back | Rudisha
+Back to the queue | Rudisha kwenye foleni
+Back to review | Rudisha kwenye ukaguzi
+Open profile | Fungua wasifu
+Open profile to unfollow | Fungua wasifu ili uache kufuata
+Open each one, unfollow there, and come back. You will be asked how it went. | Fungua kila moja, acha kuifuata huko, kisha rudi hapa. Utaulizwa ilikwendaje.
+All reviewed | Zote zimekaguliwa
+Nothing here yet | Bado hakuna kitu hapa
+Nothing to review | Hakuna cha kukagua
+All # | Zote #
+Queue # | Foleni #
+Queue # account? | Weka akaunti # kwenye foleni?
+Queue # accounts? | Weka akaunti # kwenye foleni?
+Keep # account? | Bakiza akaunti #?
+Keep # accounts? | Bakiza akaunti #?
+They wait in your queue until you unfollow them yourself. | Zinasubiri kwenye foleni hadi uache kuzifuata mwenyewe.
+They leave the review list. | Zinatoka kwenye orodha ya ukaguzi.
+They leave the review list. # left out: already done, protected or people you know. | Zinatoka kwenye orodha ya ukaguzi. # zimeachwa: zimeshamalizika, zimelindwa au ni watu unaowafahamu.
+They wait in your queue until you unfollow them yourself. # left out: already done, protected or people you know. | Zinasubiri kwenye foleni hadi uache kuzifuata mwenyewe. # zimeachwa: zimeshamalizika, zimelindwa au ni watu unaowafahamu.
+Those stay as they are | Hizo zinabaki kama zilivyo
+Select some first | Chagua kwanza
+# queued | # kwenye foleni
+# kept | # zimebakizwa
+* queued | * iko kwenye foleni
+* kept | * imebakizwa
+* unfollowed | Umeacha kufuata *
+* is protected | * imelindwa
+* is no longer protected, and goes back to normal review | * hailindwi tena, na inarudi kwenye ukaguzi wa kawaida
+Back in review | Imerudi kwenye ukaguzi
+Back in your queue | Imerudi kwenye foleni
+Off your queue | Imetoka kwenye foleni
+Protected. Remove that first. | Imelindwa. Ondoa ulinzi kwanza.
+# of # reviewed | # kati ya # zimekaguliwa
+Follows you | Anakufuata
+Name only | Jina tu
+queued | foleni
+protected | zimelindwa
+skipped | zimerukwa
+# protected | # zimelindwa
+# skipped | # zimerukwa
+Nothing has changed on any platform yet. | Bado hakuna kilichobadilika kwenye mtandao wowote.
+Unfollow # | Acha kufuata #
+Next # | # zinazofuata
+Unfollowed? | Umeacha kufuata?
+Following now? | Sasa unafuata?
+This account does not exist | Akaunti hii haipo
+Removed. It will not be suggested again. | Imeondolewa. Haitapendekezwa tena.
+A sample account, so nothing opens | Ni akaunti ya mfano, kwa hiyo hakuna kinachofunguka
+One in, one out? | Moja iingie, moja itoke?
+Keep both | Bakiza zote mbili
+Swap | Badilisha
+You want less *. This only adds it to your queue. | Unataka * kidogo. Hii inaiweka tu kwenye foleni yako.
+
+# One account
+I know them | Namjua
+Look at the profile | Angalia wasifu
+What does * post? | * inaweka nini?
+Up to three. Yours always win. | Hadi tatu. Chaguo lako ndilo la mwisho.
+You want more *. AI suggestion. | Unataka * zaidi. Pendekezo la AI.
+You want less *. AI suggestion. | Unataka * kidogo. Pendekezo la AI.
+You want more *. Confirmed by you. | Unataka * zaidi. Umethibitisha wewe.
+You want less *. Confirmed by you. | Unataka * kidogo. Umethibitisha wewe.
+You chose to keep this one. * | Uliamua kuibakiza hii.
+You protected this account, so it stays off every unfollow list. * | Umeilinda akaunti hii, kwa hiyo haiwekwi kwenye orodha yoyote ya kuacha kufuata.
+You marked this as someone you know, so it is never suggested for unfollowing. | Umesema unamfahamu mtu huyu, kwa hiyo haitapendekezwa kuacha kufuatwa.
+Looks like someone you know, so it is never suggested for unfollowing. | Inaonekana ni mtu unayemfahamu, kwa hiyo haitapendekezwa kuacha kufuatwa.
+Follows you back, and your rule protects those accounts. * | Anakufuata pia, na kanuni yako inalinda akaunti hizo.
+The AI has not looked at this one yet. * | AI bado haijaiangalia hii.
+Not enough to go on. Open the profile, or set its topics yourself. * | Hakuna taarifa za kutosha. Fungua wasifu, au weka mada zake mwenyewe.
+You marked this account as unfollowed. | Umesema umeacha kufuata akaunti hii.
+
+# Sort
+Official accounts first | Akaunti rasmi kwanza
+Compares your # accounts with a public list of clubs, artists, media and brands. | Inalinganisha akaunti zako # na orodha ya umma ya klabu, wasanii, vyombo vya habari na chapa.
+Runs on this phone. Your list is not sent anywhere. Downloads about # MB once. | Inafanyika kwenye simu hii. Orodha yako haitumwi popote. Inapakua takribani MB # mara moja.
+Check them | Ziangalie
+# found | # zimepatikana
+# of them had been filed as people you know. | # kati yao zilikuwa zimewekwa kama watu unaowafahamu.
+They now have a confirmed topic. | Sasa zina mada iliyothibitishwa.
+# left | # zimebaki
+# closed account | Akaunti # imefungwa
+# closed accounts | Akaunti # zimefungwa
+Instagram has already removed these. Clear them from your list here. | Instagram imeshaziondoa hizi. Zifute kwenye orodha yako hapa.
+Clear # | Futa #
+Which are *? | Zipi zinahusu *?
+Tick the right ones. The rest go back to unclear. | Weka tiki kwenye zilizo sahihi. Zilizobaki zinarudi kwenye zisizoeleweka.
+* too? | Na hizi pia ni *?
+These also have “*” in the name. | Hizi pia zina “*” kwenye jina.
+*, suggested | *, inapendekezwa
+Another topic | Mada nyingine
+That’s all for now | Ni hizo tu kwa sasa
+All sorted | Zote zimepangwa
+The app knows # of # accounts. | Programu inazijua akaunti # kati ya #.
+
+# Discover
+Emptier bubbles need you most | Vilivyo tupu vinakuhitaji zaidi
+Choose what you want more of | Chagua unachotaka zaidi
+Choose topics | Chagua mada
+Saved to follow, # | Zilizohifadhiwa za kufuata, #
+Add a topic | Ongeza mada
+*, you follow # | *, unafuata #
+Describe accounts to find | Eleza akaunti unazotafuta
+Swahili data tutorials | Mafunzo ya data kwa Kiswahili
+Find more with the AI | Tafuta zaidi kwa AI
+Find more accounts | Tafuta akaunti zaidi
+# suggestion | Pendekezo #
+# suggestions | Mapendekezo #
+Official account | Akaunti rasmi
+AI idea, not checked | Wazo la AI, halijahakikiwa
+Like * and # more | Kama * na nyingine #
+Like * | Kama *
+Already follow you | Tayari wanakufuata
+Read # follower for this | Soma mfuasi # kwa hili
+Read # followers for this | Soma wafuasi # kwa hili
+Groq, the AI service, gets your topics, this platform, earlier suggestions. Not your list. | Groq, huduma ya AI, inapata mada zako, mtandao huu na mapendekezo ya awali. Sio orodha yako.
+Groq, the AI service, gets your topics, this platform, earlier suggestions and # public account you react to most. Not your list. | Groq, huduma ya AI, inapata mada zako, mtandao huu, mapendekezo ya awali na akaunti # ya umma unayoipenda zaidi. Sio orodha yako.
+Groq, the AI service, gets your topics, this platform, earlier suggestions and # public accounts you react to most. Not your list. | Groq, huduma ya AI, inapata mada zako, mtandao huu, mapendekezo ya awali na akaunti # za umma unazozipenda zaidi. Sio orodha yako.
+Nothing new. Try another platform. | Hakuna kipya. Jaribu mtandao mwingine.
+Nothing saved yet | Bado hakuna kilichohifadhiwa
+Swipe a suggestion right to save it. | Telezesha pendekezo kulia ili kulihifadhi.
+More of | Zaidi ya
+Less of | Kidogo ya
+Your own topic | Mada yako mwenyewe
+Say it in your own words | Sema kwa maneno yako
+Your feed, in your words | Mlisho wako, kwa maneno yako
+Describe the feed you want | Eleza mlisho unaoutaka
+More Swahili tech and football. Less gossip, and no clickbait. | Teknolojia kwa Kiswahili na mpira zaidi. Udaku kidogo, na hakuna vichwa vya kunasa.
+Suggest topics | Pendekeza mada
+These words and your topic names go to Groq, the AI service. Not your list. | Maneno haya na majina ya mada zako yanakwenda Groq, huduma ya AI. Sio orodha yako.
+Is this right? | Je, hii ni sawa?
+Tap one to leave it out. Your other topics stay as they are. | Gusa moja kuiacha. Mada zako nyingine zinabaki kama zilivyo.
+Set # | Weka #
+# topic set | Mada # imewekwa
+# topics set | Mada # zimewekwa
+No topics found in that. Try naming what you like. | Hakuna mada iliyopatikana hapo. Jaribu kutaja unachopenda.
+
+# Insights
+How well the app knows them | Programu inazijua kiasi gani
+# of # | # kati ya #
+confirmed | zimethibitishwa
+You # · Public records # · AI # · Guesses # · Unclear # | Wewe # · Kumbukumbu za umma # · AI # · Makisio # · Hazieleweki #
+Import your Instagram likes and comments to see who you never react to. | Ingiza likes na maoni yako ya Instagram uone akaunti ambazo huwa huzigusi.
+Since * | Tangu *
+gone | zimetoka
+followers | wafuasi
+following | unafuata
+left you | wamekuacha
+What changed | Kilichobadilika
+You now follow | Sasa unafuata
+You no longer follow | Hufuati tena
+New followers | Wafuasi wapya
+Stopped following you | Wameacha kukufuata
+Compares two complete lists. Someone who changed their username, or closed their account, shows here too. | Inalinganisha orodha mbili kamili. Aliyebadilisha jina la mtumiaji, au aliyefunga akaunti, anaonekana hapa pia.
+Before and after | Kabla na baada
+Measured | Imepimwa
+Unfollowed, as you told the app | Ulizoacha kufuata, kama ulivyosema
+# confirmed by a later list | # zimethibitishwa na orodha ya baadaye
+Confirmed by a later list | Zimethibitishwa na orodha ya baadaye
+Only planned | Zilizopangwa tu
+In your queue, so not counted | Ziko kwenye foleni, kwa hiyo hazihesabiwi
+Following, * to * | Unafuata, * hadi *
+Show my username | Onyesha jina langu la mtumiaji
+The picture has no names of accounts. Nothing is sent until you choose where. | Picha haina majina ya akaunti. Hakuna kinachotumwa hadi uchague pa kutuma.
+The picture has no names of accounts. Both percentages use your topics as they are today. Nothing is sent until you choose where. | Picha haina majina ya akaunti. Asilimia zote mbili zinatumia mada zako za leo. Hakuna kinachotumwa hadi uchague pa kutuma.
+Set a target mix | Weka mchanganyiko unaoutaka
+Target mix | Mchanganyiko unaoutaka
+Your mix | Mchanganyiko wako
+Change targets | Badilisha malengo
+Everything else | Vingine vyote
+On target | Umefikia lengo
+#% now | #% sasa
+of #% | kati ya #%
+# point short | Pungufu kwa #
+# points short | Pungufu kwa #
+# point over | Zaidi kwa #
+# points over | Zaidi kwa #
+From # accounts with a clear topic. It measures who you follow, not what the apps show you. | Kutoka akaunti # zenye mada inayoeleweka. Inapima unaowafuata, sio kile mitandao inachokuonyesha.
+in total | kwa jumla
+in total. #% left to give. | kwa jumla. Bado #% ya kugawa.
+in total. #% too much. | kwa jumla. Imezidi kwa #%.
+in total. Give at least one topic a share. | kwa jumla. Ipe angalau mada moja sehemu.
+Give it to everything else | Wape vingine vyote
+Take it from everything else | Toa kwenye vingine vyote
+Target mix saved | Mchanganyiko umehifadhiwa
+Trends | Mwenendo
+24 h | Saa 24
+# days | Siku #
+Fits you, all platforms | Inakufaa, mitandao yote
+Following on * | Unafuata kwenye *
+All # readings | Vipimo vyote #
+no change | hakuna mabadiliko
+Fits you | Inakufaa
+Too early | Mapema mno
+#% to #% | #% hadi #%
+The score is noted once on each day you open the app. Following changes only when you import a list or add your totals. Days without a reading are left empty, never counted as zero. | Alama inaandikwa mara moja kila siku unapofungua programu. Idadi unayofuata inabadilika tu ukiingiza orodha au ukiongeza jumla zako. Siku zisizo na kipimo zinaachwa wazi, hazihesabiwi kama sifuri.
+One reading in the last # days: *. Another one will start the line. | Kipimo kimoja ndani ya siku # zilizopita: *. Kingine kitaanzisha mstari.
+One reading in the last # hours: *. Another one will start the line. | Kipimo kimoja ndani ya saa # zilizopita: *. Kingine kitaanzisha mstari.
+No reading in the last # hours. The latest is * | Hakuna kipimo ndani ya saa # zilizopita. Cha mwisho ni *
+No reading in the last # days. The latest is * | Hakuna kipimo ndani ya siku # zilizopita. Cha mwisho ni *
+No reading in the last # days. | Hakuna kipimo ndani ya siku # zilizopita.
+No reading in the last # hours. | Hakuna kipimo ndani ya saa # zilizopita.
+The first 60 are shown. | 60 za kwanza zinaonekana.
+
+# The picture and the charts
+My feed | Mlisho wangu
+Before | Kabla
+Now | Sasa
+of the accounts I follow fit me | ya akaunti ninazofuata zinanifaa
+account unfollowed | akaunti niliyoacha
+accounts unfollowed | akaunti nilizoacha
+# to # | # hadi #
+following, since * | ninazofuata, tangu *
+since * | tangu *
+# since * | # tangu *
+Typed, * | Umeandika, *
+Import, * | Kutoka kwenye faili, *
+Screenshot, * | Picha ya skrini, *
+# point | pointi #
+# points | pointi #
+*: #% now, target #% | *: #% sasa, lengo #%
+*: # on *, # on * | *: # tarehe *, # tarehe *
+*: #% on *, #% on * | *: #% tarehe *, #% tarehe *
+*, * to *. Following # to #. | *, * hadi *. Unafuata # hadi #.
+*, * to *. Followers # to #. | *, * hadi *. Wafuasi # hadi #.
+*, * to *. Following # to #. Followers # to #. | *, * hadi *. Unafuata # hadi #. Wafuasi # hadi #.
+Fits before #%, now #%. Following #, now #. # unfollowed. | Kabla #%, sasa #%. Unafuata #, sasa #. Umeacha #.
+Fits before #%, now #%. # unfollowed. | Kabla #%, sasa #%. Umeacha #.
+Following #, now #. | Unafuata #, sasa #.
+Following #, now #. # unfollowed. | Unafuata #, sasa #. Umeacha #.
+
+# Import
+In * | Kwenye *
+Accounts Centre, then Your information and permissions. | Fungua Accounts Centre, kisha Your information and permissions.
+Export to your device: Followers and following, Likes, Comments and Saved. All time, JSON. | Chagua Export to your device: Followers and following, Likes, Comments na Saved. All time, JSON.
+When it is ready, choose the ZIP above. | Ikiwa tayari, chagua ZIP hapo juu.
+When it is ready, choose the ZIP. | Ikiwa tayari, chagua ZIP.
+Settings and privacy, Account, then Download your data. | Fungua Settings and privacy, Account, kisha Download your data.
+Choose JSON and request it. | Chagua JSON kisha uiombe.
+Open your profile and tap Following. | Fungua wasifu wako kisha gusa Following.
+Open your profile, your followers, then Following. | Fungua wasifu wako, wafuasi wako, kisha Following.
+Take screenshots as you scroll. | Piga picha za skrini unaposogeza.
+Choose them all above. | Zichague zote hapo juu.
+Choose them all. | Zichague zote.
+Read on this phone. Files and pictures are never uploaded. | Zinasomwa kwenye simu hii. Faili na picha hazipakiwi popote.
+Reading # of # | Inasoma # kati ya #
+Check the usernames | Hakiki majina ya watumiaji
+Reading pictures makes mistakes. Fix any here. | Kusoma picha kuna makosa. Rekebisha hapa.
+Type usernames | Andika majina ya watumiaji
+One on each line. | Moja kwa kila mstari.
+One username on each line | Jina moja kwa kila mstari
+What will change | Kitakachobadilika
+Already here | Tayari zipo
+No longer followed | Hazifuatwi tena
+Unfollows confirmed | Kuacha kufuata kumethibitishwa
+Still followed, back in your queue | Bado zinafuatwa, zimerudi kwenye foleni
+Followers | Wafuasi
+Following | Unafuata
+Followers on your profile | Wafuasi kwenye wasifu wako
+Following on your profile | Unaofuata kwenye wasifu wako
+Likes, comments and saves since * | Likes, maoni na ulizohifadhi tangu *
+Likes, comments and saves | Likes, maoni na ulizohifadhi
+Close friends, protected | Marafiki wa karibu, wamelindwa
+Skipped | Zilizorukwa
+This is my whole list | Hii ndiyo orodha yangu yote
+That is a lot. Check that the export covers All time, or turn off “This is my whole list”. | Hizo ni nyingi. Hakikisha umechagua All time, au zima “Hii ndiyo orodha yangu yote”.
+This replaces the sample accounts. | Hii inachukua nafasi ya akaunti za mfano.
+# new | # mpya
+# gone | # zimetoka
+# new, # gone | # mpya, # zimetoka
+# new, # gone, # unfollows confirmed | # mpya, # zimetoka, # umethibitisha kuacha kufuata
+# gone, # unfollows confirmed | # zimetoka, # umethibitisha kuacha kufuata
+# unfollows confirmed | # umethibitisha kuacha kufuata
+No usernames found. Check the platform above. | Hakuna majina yaliyopatikana. Angalia mtandao uliochagua hapo juu.
+No usernames found. Take the screenshots on your Following list. | Hakuna majina yaliyopatikana. Piga picha kwenye orodha yako ya Following.
+That file is too large. | Faili hilo ni kubwa mno.
+This ZIP could not be opened. Unzip it and drop the following file itself. | ZIP hii haikufunguka. Ifungue kwanza, kisha chagua faili la following lenyewe.
+That ZIP unpacks to far more than an export should, so it was not read. | ZIP hiyo ina data nyingi kuliko inavyotakiwa, kwa hiyo haikusomwa.
+The records could not be loaded. Check your connection. | Kumbukumbu hazikupakuliwa. Angalia mtandao wako.
+The screenshot reader could not load. Check your connection and try again. | Kisoma picha hakikupakuliwa. Angalia mtandao wako kisha ujaribu tena.
+No * following list in this ZIP. Check that the platform chosen above matches the file. | Hakuna orodha ya * kwenye ZIP hii. Hakikisha mtandao uliochagua hapo juu unalingana na faili.
+
+# First visit and reminder
+What do you want more of? | Unataka nini zaidi?
+And less of? | Na nini kidogo?
+*, chosen | *, imechaguliwa
+# chosen | # zimechaguliwa
+Choose one or more | Chagua moja au zaidi
+Nothing to avoid | Hakuna cha kuepuka
+Step # of # | Hatua # kati ya #
+Bring in who you follow | Leta orodha ya unaowafuata
+* prepares the file and tells you when it is ready. That can take a few minutes or a few days. Read on this phone. Never uploaded, and never your password. | * inaandaa faili na kukujulisha likiwa tayari. Inaweza kuchukua dakika au siku chache. Linasomwa kwenye simu hii. Halipakiwi popote, na hatuombi nywila yako.
+Read on this phone. Never uploaded, and never your password. | Linasomwa kwenye simu hii. Halipakiwi popote, na hatuombi nywila yako.
+Open * | Fungua *
+I have it | Ninalo
+I asked for it | Nimeliomba
+Add screenshots | Ongeza picha za skrini
+Come back with the file | Rudi ukiwa na faili
+Your topics are saved. Home will remind you what you are waiting for. | Mada zako zimehifadhiwa. Mwanzo itakukumbusha unachosubiri.
+Remind me weekly | Nikumbushe kila wiki
+Look around first | Nitazame kwanza
+Weekly reminder | Kikumbusho cha kila wiki
+Reminder | Kikumbusho
+Ten accounts a week keeps a feed clean. This adds it to your calendar. | Akaunti kumi kwa wiki zinatosha kuweka mlisho safi. Hii inaiweka kwenye kalenda yako.
+Add to calendar | Weka kwenye kalenda
+Replace it | Badilisha
+I removed it | Nimekiondoa
+To stop it, delete “Clean my feed” in your calendar app. | Kukisimamisha, futa “Clean my feed” kwenye kalenda yako.
+Open the file and choose Add. To stop it, delete “Clean my feed” in your calendar app. | Fungua faili kisha chagua Add. Kukisimamisha, futa “Clean my feed” kwenye kalenda yako.
+Added for Mondays at *, * time. | Kimewekwa kila Jumatatu saa *, saa za *.
+Added for Tuesdays at *, * time. | Kimewekwa kila Jumanne saa *, saa za *.
+Added for Wednesdays at *, * time. | Kimewekwa kila Jumatano saa *, saa za *.
+Added for Thursdays at *, * time. | Kimewekwa kila Alhamisi saa *, saa za *.
+Added for Fridays at *, * time. | Kimewekwa kila Ijumaa saa *, saa za *.
+Added for Saturdays at *, * time. | Kimewekwa kila Jumamosi saa *, saa za *.
+Added for Sundays at *, * time. | Kimewekwa kila Jumapili saa *, saa za *.
+Monday | Jumatatu
+Tuesday | Jumanne
+Wednesday | Jumatano
+Thursday | Alhamisi
+Friday | Ijumaa
+Saturday | Jumamosi
+Sunday | Jumapili
+Mo | J3
+Tu | J4
+We | J5
+Th | Alh
+Fr | Ij
+Sa | J1
+Su | J2
+The calendar file was not saved | Faili la kalenda halikuhifadhiwa
+
+# Profile
+Your name | Jina lako
+Protect people who follow you | Linda watu wanaokufuata
+Save a restore point | Hifadhi nakala ya kurudi
+Restore point saved | Nakala ya kurudi imehifadhiwa
+Restore | Rejesha
+Restore * | Rejesha *
+Restored to * | Imerejeshwa hadi *
+Restoring… | Inarejesha…
+Go back to *? | Rudi hadi *?
+# accounts. What you have now is saved first. | Akaunti #. Ulichonacho sasa kinahifadhiwa kwanza.
+That restore point could not be opened. Nothing was changed. | Nakala hiyo haikufunguka. Hakuna kilichobadilika.
+That could not be saved | Haikuhifadhiwa
+Before an import | Kabla ya kuingiza
+Before a restore | Kabla ya kurejesha
+Before checking records | Kabla ya kuangalia kumbukumbu
+Weekly copy | Nakala ya wiki
+Saved by you | Umehifadhi wewe
+Download | Pakua
+Backup restored | Nakala imerejeshwa
+That is not a Feed Cleanser backup | Hiyo sio nakala ya Feed Cleanser
+The file was not saved | Faili halikuhifadhiwa
+Current app | Programu ya sasa
+Delete what? | Ufute nini?
+Neither can be undone. Download a copy first if you may want it back. | Hakuna kinachoweza kurudishwa. Pakua nakala kwanza kama unaweza kuihitaji.
+My list and settings | Orodha na mipangilio yangu
+My whole account | Akaunti yangu yote
+Delete your account? | Ufute akaunti yako?
+Your list, settings, restore points and login are removed for good. Your social accounts are not touched. | Orodha, mipangilio, nakala za kurudi na uwezo wako wa kuingia vinafutwa kabisa. Akaunti zako za mitandao haziguswi.
+That did not work. Nothing was deleted. | Haikufanikiwa. Hakuna kilichofutwa.
+*: followers not set, following not set | *: wafuasi na unaofuata havijawekwa
+*: # followers, # following | *: wafuasi #, unafuata #
+*: followers not set, # following | *: wafuasi hawajawekwa, unafuata #
+Your * username | Jina lako la mtumiaji la *
+Your username | Jina lako la mtumiaji
+Your profile | Wasifu wako
+Add picture | Ongeza picha
+Change picture | Badilisha picha
+Not set yet | Bado haijawekwa
+Followers, not set | Wafuasi, haijawekwa
+Following, not set | Unafuata, haijawekwa
+Followers, now # | Wafuasi, sasa #
+Following, now # | Unafuata, sasa #
+Your list here holds # accounts. This only labels your totals. It does not sign in to *. | Orodha yako hapa ina akaunti #. Hii ni lebo ya jumla zako tu. Haiingii kwenye *.
+This only labels your totals. It does not sign in to *. | Hii ni lebo ya jumla zako tu. Haiingii kwenye *.
+That is not a valid username. | Hilo sio jina sahihi la mtumiaji.
+Type whole numbers, such as *. | Andika namba kamili, kama *.
+Is * the same account? | Je, * ni akaunti ile ile?
+Your saved totals belong to *. | Jumla ulizohifadhi ni za *.
+I changed my username | Nimebadilisha jina langu
+It is a different account | Ni akaunti tofauti
+Switch to * | Hamia *
+Showing *. Import its list to review who it follows. | Inaonyesha *. Ingiza orodha yake ili kukagua inaofuata.
+That picture could not be read | Picha hiyo haikusomeka
+The picture was not saved | Picha haikuhifadhiwa
+
+# The AI
+The AI is not set up yet. | AI bado haijawekwa.
+You have used today’s AI allowance. Everything read so far is saved, so carry on tomorrow. | Umetumia kiwango chako cha AI cha leo. Vilivyosomwa vimehifadhiwa, endelea kesho.
+The free AI is busy for everyone right now. Everything read so far is saved, so carry on a little later. | AI ya bure ina shughuli nyingi kwa wote sasa hivi. Vilivyosomwa vimehifadhiwa, endelea baadaye kidogo.
+The AI could not finish that. Try again. | AI haikuweza kumaliza. Jaribu tena.
+
+# Topics
+AI | AI
+Data & analytics | Data na uchambuzi
+Data | Data
+Technology | Teknolojia
+Tech | Teknolojia
+Programming | Programu za kompyuta
+Code | Kodi
+Football | Mpira wa miguu
+Other sports | Michezo mingine
+Sports | Michezo
+Gaming | Michezo ya video
+Books | Vitabu
+Education | Elimu
+Science | Sayansi
+Business | Biashara
+Money | Fedha
+News | Habari
+Politics | Siasa
+Music | Muziki
+Film & TV | Filamu na TV
+Anime | Anime
+Comedy & memes | Vichekesho
+Comedy | Vichekesho
+Art & design | Sanaa na ubunifu
+Design | Ubunifu
+Photography | Upigaji picha
+Photos | Picha
+Fashion & beauty | Mitindo na urembo
+Fashion | Mitindo
+Food | Chakula
+Fitness | Mazoezi
+Health | Afya
+Travel | Safari
+Nature | Mazingira
+Faith | Imani
+Motivation | Hamasa
+Shopping & promos | Manunuzi na matangazo
+Shopping | Manunuzi
+Gossip | Udaku
+Drama | Drama
+Clickbait | Vichwa vya kunasa
+Less * | * kidogo
+More * | * zaidi
+*, percent | *, asilimia
