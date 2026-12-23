@@ -517,7 +517,7 @@ Download | Pakua
 Backup restored | Nakala imerejeshwa
 That is not a Feed Cleanser backup | Hiyo sio nakala ya Feed Cleanser
 The file was not saved | Faili halikuhifadhiwa
-Current app | Programu ya sasa
+Earlier app | Programu ya awali
 Delete what? | Ufute nini?
 Neither can be undone. Download a copy first if you may want it back. | Hakuna kinachoweza kurudishwa. Pakua nakala kwanza kama unaweza kuihitaji.
 My list and settings | Orodha na mipangilio yangu

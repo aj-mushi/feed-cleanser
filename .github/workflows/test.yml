@@ -26,6 +26,6 @@ jobs:
       - name: New design
         run: |
           code=0
-          for t in know preview start totals mix taps full lang; do echo "== $t"; python3 tests/browser/$t.py || code=1; done
+          for t in know preview start totals mix taps full lang main; do echo "== $t"; python3 tests/browser/$t.py || code=1; done
           exit $code
         env: {AXE: node_modules/axe-core/axe.min.js}
