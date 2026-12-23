@@ -27,10 +27,10 @@ struct ImportView: View {
                     }
                     .listRowInsets(.init()).listRowBackground(Color.clear)
                 } footer: { Text("Read on this iPhone. Your file and pictures are not uploaded.") }
-                if busy { Section { HStack(spacing: 12) { ProgressView(); Text("Reading") } } }
-                if let problem { Section { Label(problem, systemImage: "exclamationmark.triangle") } }
+                if busy { Section { HStack(spacing: 12) { ProgressView(); Text("Reading") } }.listRowBackground(Color(.card)) }
+                if let problem { Section { Label(problem, systemImage: "exclamationmark.triangle") }.listRowBackground(Color(.card)) }
                 if fromShots { checking }
-                if let result { review(result) } else { Section("How to get your list") { ForEach(Array(platform.steps.enumerated()), id: \.offset) { i, s in Label { Text(s) } icon: { Image(systemName: "\(i + 1).circle") } } } }
+                if let result { review(result) } else { Section("How to get your list") { ForEach(Array(platform.steps.enumerated()), id: \.offset) { i, s in Label { Text(s) } icon: { Image(systemName: "\(i + 1).circle") } } }.listRowBackground(Color(.card)) }
             }
             .scrollContentBackground(.hidden).background(Color(.mist).ignoresSafeArea()).navigationTitle("Import")
         }
@@ -45,7 +45,7 @@ struct ImportView: View {
     }
 
     private var platforms: some View {
-        HStack {
+        HStack(alignment: .top) {
             ForEach(Platform.allCases) { p in
                 Button { withAnimation(.snappy) { platform = p } } label: {
                     VStack(spacing: 7) {
@@ -56,11 +56,11 @@ struct ImportView: View {
                 .buttonStyle(.plain).accessibilityLabel(p.name).accessibilityAddTraits(p == platform ? .isSelected : [])
             }
         }
-        .foregroundStyle(Color(.ink))
+        .foregroundStyle(Color(.ink)).dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
     private func tile(_ name: String, _ symbol: String) -> some View {
-        VStack(spacing: 10) { Image(systemName: symbol).font(.system(size: 30)).foregroundStyle(.tint).frame(height: 36); Text(name).font(.headline).foregroundStyle(Color(.ink)) }
-            .frame(maxWidth: .infinity).padding(.vertical, 24).background(Color(.card), in: .rect(cornerRadius: 28, style: .continuous)).contentShape(.rect)
+        VStack(spacing: 10) { Image(systemName: symbol).font(.system(size: 30)).foregroundStyle(.tint).frame(height: 36); Text(name).font(.headline).foregroundStyle(Color(.ink)).lineLimit(1).minimumScaleFactor(0.6) }
+            .padding(.horizontal, 10).frame(maxWidth: .infinity).padding(.vertical, 24).background(Color(.card), in: .rect(cornerRadius: 28, style: .continuous)).contentShape(.rect)
     }
 
     // MARK: Checking before anything changes
@@ -75,7 +75,7 @@ struct ImportView: View {
                 HStack { TextField("Username", text: $n.text).textInputAutocapitalization(.never).autocorrectionDisabled(); if ListReader.handle(n.text, platform) == nil { Image(systemName: "exclamationmark.circle").foregroundStyle(Color(.warn)).accessibilityLabel("Not a valid username") } }
             }
             .onDelete { names.remove(atOffsets: $0) }
-        } header: { Text("Check the usernames") } footer: { Text("Text reading makes mistakes. Tap one to fix it, or swipe to remove it.") }
+        } header: { Text("Check the usernames") } footer: { Text("Text reading makes mistakes. Tap one to fix it, or swipe to remove it.") }.listRowBackground(Color(.card))
     }
     @ViewBuilder private func review(_ r: ListReader.Found) -> some View {
         let complete = whole && !fromShots, c = store.plan(r, platform, complete: complete)
@@ -87,7 +87,7 @@ struct ImportView: View {
             if r.hasFans { line("Followers", "person.2.circle.fill", r.fans.count, .accentColor) }
             if r.skipped > 0 { line("Rows skipped", "questionmark.circle.fill", r.skipped, Color(.quiet)) }
             if !fromShots && r.hasFol { Toggle("This is my whole list", isOn: $whole) }
-        } header: { Text("What will change") }
+        } header: { Text("What will change") }.listRowBackground(Color(.card))
         Section {
             Button { store.bring(r, platform, complete: complete); clear(); finished() } label: { Text("Import").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6) }
                 .buttonStyle(.glassProminent).tint(Color(.signal)).foregroundStyle(.white).listRowBackground(Color.clear).listRowInsets(.init())
