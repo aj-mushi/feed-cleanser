@@ -21,8 +21,10 @@ final class FeedStore {
     private(set) var saving = Saving.saved
     /// How far the AI has read, while it is reading.
     private(set) var reading: (done: Int, total: Int)?
-    @ObservationIgnored private var known: [String: Account] = [:], unsaved = Set<String>()
-    @ObservationIgnored private var saver: Task<Void, Never>?, reader: Task<String, Never>?
+    @ObservationIgnored private var known: [String: Account] = [:]
+    @ObservationIgnored private var unsaved = Set<String>()
+    @ObservationIgnored private var saver: Task<Void, Never>?
+    @ObservationIgnored private var reader: Task<String, Never>?
     @ObservationIgnored let outbox: Outbox
     @ObservationIgnored let backend: Backend
     @ObservationIgnored private let sample: Sample
