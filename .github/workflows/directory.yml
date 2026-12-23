@@ -1,0 +1,16 @@
+# Collects public records of official accounts. Results go to a separate branch, never straight to the website.
+name: Account directory
+on:
+  push: {branches: [know-accounts], paths: [tools/fetch-directory.sh, .github/workflows/directory.yml]}
+  workflow_dispatch:
+permissions: {contents: write}
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/fetch-directory.sh
+      - run: |
+          cd out; git init -q -b directory-data; git add -A; git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Wikidata, collected $(date -u +%F)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" directory-data
