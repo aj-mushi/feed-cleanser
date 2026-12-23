@@ -10,6 +10,7 @@ with sync_playwright() as p:
         c = B.new_context(viewport={'width': w, 'height': h}, device_scale_factor=2, service_workers='block', storage_state=state, has_touch=True, is_mobile=True, color_scheme='dark' if dark else 'light', reduced_motion='reduce' if calm else 'no-preference', timezone_id='Africa/Dar_es_Salaam'); g = c.new_page()
         g.on('pageerror', lambda e: errs.append(str(e))); g.on('console', lambda m: errs.append(m.text) if m.type == 'error' and not any(x in m.text.lower() for x in ('websocket', 'internet_disconnected', 'err_failed')) else None)
         g.route('**/config.js', lambda r: r.fulfill(content_type='text/javascript', body="window.FEED_CLEANSER={url:'%s',key:'%s'}" % (('https://demo.supabase.co', 'k') if cloud else ('', ''))))
+        g.route('**/picks.json', lambda r: r.fulfill(content_type='application/json', body='[]'))
         if cloud: g.route('https://demo.supabase.co/**', cloud)
         g.goto(URL + at); g.wait_for_timeout(700)
         if not cloud: g.click('#gLook')

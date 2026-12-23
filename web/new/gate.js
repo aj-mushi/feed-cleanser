@@ -78,7 +78,7 @@ const msg = (t, bad) => { $('gateMsg').textContent = t; $('gateMsg').className =
 const busy = (b, on) => { b.disabled = on; };
 function open(user) {
   who = user; if (user) try { localStorage.setItem('fc-user', JSON.stringify({id: user.id, email: user.email, user_metadata: {full_name: first(user)}})); } catch {} window.FC_USER = user ? {mail: user.email || first(user)} : null; $('gate').classList.add('gone'); setTimeout(() => $('gate').remove(), 700); $('app').inert = false;
-  for (const s of ['core.js', 'sample.js', 'shots.js', 'new/data.js', 'new/bubbles.js', 'new/app.js']) { const e = document.createElement('script'); e.src = s; e.async = false; document.body.append(e); }
+  for (const s of ['core.js', 'sample.js', 'shots.js', 'new/data.js', 'new/know.js', 'new/bubbles.js', 'new/sort.js', 'new/app.js']) { const e = document.createElement('script'); e.src = s; e.async = false; document.body.append(e); }
 }
 let mail = '';
 $('gGoogle').onclick = async e => { busy(e.currentTarget, true); const {error} = await sb.auth.signInWithOAuth({provider: 'google', options: {redirectTo: location.origin + location.pathname}}); if (error) { busy($('gGoogle'), false); msg('Google sign-in did not start. Try again, or use your email.', true); } };
@@ -90,6 +90,7 @@ $('gBack').onclick = () => { $('gCode').hidden = true; $('gMail').hidden = false
 $('gLook').onclick = () => open(null);
 window.FC_ACCOUNT = {
   signIn: () => location.reload(),
+  remove: async () => { const {error} = await sb.rpc('delete_my_account'); if (error) return false; await sb.auth.signOut({scope: 'local'}).catch(() => {}); await local.clear(); location.reload(); return true; },
   signOut: async () => { await sb.auth.signOut({scope: 'local'}); await local.clear(); location.reload(); }
 };
 

@@ -119,10 +119,11 @@ const runNow = () => taste.run?.ids.find(id => !taste.run.res[id] && canReview(a
 const runCount = () => { const r = taste.run, seen = r.ids.filter(id => r.res[id]).length; return {seen, total: r.ids.filter(id => r.res[id] || canReview(acc.get(id))).length}; };
 const runOpen = () => !!taste.run && !!runNow() && taste.run.left !== 0;
 const saveRun = () => { if (!demo) touch('me'); };
-// Off-topic accounts first, then the ones that need a person's eye. Protected and personal accounts are never picked.
+// Changed here: accounts the app cannot place go to Sort, so Clean holds only what is worth a decision.
+// Off-topic accounts first, then mixed ones and the ones the person never reacts to. Protected and personal accounts are never picked.
 function pendingList() {
-  const l = groups().decide.map(a => [a, J(a).v]).filter(([, v]) => v === 'off' || v === 'unsure'), later = a => ui.skip.indexOf(idOf(a.p, a.h));
-  return l.sort((x, y) => later(x[0]) - later(y[0]) || rank[x[1]] - rank[y[1]] || (y[0].c || 0) - (x[0].c || 0)).map(x => idOf(x[0].p, x[0].h));
+  const l = groups().decide.map(a => [a, J(a).v]).filter(([a, v]) => v === 'off' || v === 'unsure' && a.c > 1 && a.t?.length > 1 || quiet(a) && ['neutral', 'unsure'].includes(v)), later = a => ui.skip.indexOf(idOf(a.p, a.h));
+  return l.sort((x, y) => quiet(y[0]) - quiet(x[0]) || later(x[0]) - later(y[0]) || rank[x[1]] - rank[y[1]] || (y[0].c || 0) - (x[0].c || 0)).map(x => idOf(x[0].p, x[0].h));
 }
 // Marks the account as handled in this session, and lets Undo step back to it.
 function runStep(id, what, edit) {

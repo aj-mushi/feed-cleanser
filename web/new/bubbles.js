@@ -5,7 +5,7 @@ class Field {
   constructor(el, tap, o = {}) {
     Object.assign(this, {el, tap, list: [], w: 0, h: 0, t: 0, last: 0, held: null, floor: 0, home: .46, action: 52, big: .215, ...o});
     new ResizeObserver(() => this.fit()).observe(el);
-    const run = now => { requestAnimationFrame(run); this.tick(now); }; requestAnimationFrame(run);
+    const run = now => { if (this.dead) return; requestAnimationFrame(run); this.tick(now); }; requestAnimationFrame(run);
     el.addEventListener('pointerdown', e => this.down(e));
   }
   fit() { const {clientWidth: w, clientHeight: h} = this.el; if (!w || !h || (w === this.w && h === this.h)) return; this.w = w; this.h = h; if (this.nodes) this.set(this.nodes, null, true); }
@@ -22,7 +22,7 @@ class Field {
         b = {id: n.id, x: this.at.x + Math.cos(a) * d, y: this.at.y + Math.sin(a) * d * 1.25, vx: 0, vy: 0, r: size.get(n.id), s: CALM.matches ? 1 : 0, wait: i * .028, p: i * 1.7, el: document.createElement('button')};
         b.el.dataset.b = n.id; this.el.append(b.el); this.list.push(b);
       }
-      b.n = n; b.goal = size.get(n.id); b.el.className = 'bub ' + n.kind; b.el.setAttribute('aria-label', n.label);
+      b.n = n; b.goal = size.get(n.id); b.el.className = 'bub ' + n.kind + (n.tone ? ' ' + n.tone : ''); b.el.setAttribute('aria-label', n.label);
       if (b.html !== n.html) b.el.innerHTML = b.html = n.html;
       if (n.level != null) requestAnimationFrame(() => b.el.style.setProperty('--l', n.level));
     });
@@ -34,7 +34,7 @@ class Field {
   // Area follows the numbers, scaled so the bubbles fill the space whether there are 60 accounts or 6,000.
   sizes(list) {
     const room = this.w * (this.h - this.floor * .5) * (this.fill || .66), small = this.small || 31, big = Math.min(this.most || 88, this.w * this.big);
-    const r = (n, s) => n.kind === 'action' ? this.action : n.kind.startsWith('add') ? 27 : Math.min(big, Math.max(small, s * Math.sqrt(n.weight)));
+    const r = (n, s) => n.kind === 'action' ? n.r || this.action : n.kind.startsWith('add') ? 27 : Math.min(big, Math.max(small, s * Math.sqrt(n.weight)));
     let lo = 0, hi = 220; for (let i = 0; i < 30; i++) { const s = (lo + hi) / 2; list.reduce((a, n) => a + Math.PI * r(n, s) ** 2, 0) > room ? hi = s : lo = s; }
     return new Map(list.map(n => [n.id, r(n, lo)]));
   }
@@ -62,7 +62,7 @@ class Field {
         const f = (need - gap) * .5 * firm(a) * firm(b) / gap, k = mass(b) / (mass(a) + mass(b)) * 2;
         a.x -= dx * f * k; a.y -= dy * f * k; b.x += dx * f * (2 - k); b.y += dy * f * (2 - k);
       }
-      const slip = a.r > 56 ? 12 : 1; a.x = Math.min(Math.max(a.x, a.r - slip), this.w - a.r + slip); a.y = Math.min(Math.max(a.y, a.r + 2), Math.max(a.r, this.h - this.floor - (this.tuck ?? 34)));
+      const slip = a.r > 56 ? this.slip ?? 12 : 1; a.x = Math.min(Math.max(a.x, a.r - slip), this.w - a.r + slip); a.y = Math.min(Math.max(a.y, a.r + 2), Math.max(a.r, this.h - this.floor - (this.tuck ?? 34)));
     }
     L.forEach((b, i) => { b.vx = lim((b.x - was[i][0]) / dt); b.vy = lim((b.y - was[i][1]) / dt); });
   }
