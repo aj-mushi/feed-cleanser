@@ -1,3 +1,6 @@
 .env*
 node_modules/
 __pycache__/
+ios/*.xcodeproj/
+ios/dd/
+ios/App/Info.plist

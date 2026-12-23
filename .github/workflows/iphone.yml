@@ -1,0 +1,43 @@
+name: iPhone app
+# Builds the app on an Apple machine, runs its tests in the simulator, and keeps the screenshots and a recording for 7 days.
+# Sample accounts only. Nothing is signed, uploaded to Apple or published.
+on:
+  push:
+    branches: [iphone-app]
+    paths: [ios/**, web/core.js, web/sample.js, .github/workflows/iphone.yml]
+  workflow_dispatch:
+permissions: {contents: write}  # only to replace the iphone-app-results branch below
+concurrency: {group: iphone, cancel-in-progress: true}
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: node ios/Tools/fixtures.mjs --check
+      - run: brew install xcodegen
+      - name: Build
+        working-directory: ios
+        run: |
+          xcodebuild -version; xcodegen generate
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; l=[(k,x['name'],x['udid']) for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone') and 'Duo' not in x['name']]; k=max(l,key=lambda x:[int(n) for n in x[0].split('iOS-')[1].split('-')])[0]; c=[x for x in l if x[0]==k]; p=next((x for x in c if x[1].endswith('Pro')),c[0]); print(p[2]); print(p,file=sys.stderr)")
+          echo "SIM=$ID" >> "$GITHUB_ENV"; mkdir -p ../out
+          set -o pipefail; xcodebuild build-for-testing -project FeedCleanser.xcodeproj -scheme FeedCleanser -destination "id=$ID" -derivedDataPath dd 2>&1 | tee ../out/build.txt | grep -E "error:|warning: .*App/|BUILD|TEST BUILD" || { grep -E "error:" -A6 ../out/build.txt | head -80; exit 1; }
+      - name: Test and record
+        working-directory: ios
+        run: |
+          xcrun simctl boot "$SIM" || true; xcrun simctl bootstatus "$SIM" -b
+          xcrun simctl io "$SIM" recordVideo --codec h264 --force ../out/recording.mp4 & REC=$!
+          set +e; xcodebuild test-without-building -project FeedCleanser.xcodeproj -scheme FeedCleanser -destination "id=$SIM" -derivedDataPath dd -parallel-testing-enabled NO -resultBundlePath ../out/r.xcresult > ../out/test.txt 2>&1; CODE=$?
+          kill -INT $REC; wait $REC
+          grep -E "error:|Test Case.*(passed|failed)|Executed|AUDIT|SPEED" ../out/test.txt | cut -c1-1500
+          xcrun xcresulttool export attachments --path ../out/r.xcresult --output-path ../out/shots; rm -rf ../out/r.xcresult
+          exit $CODE
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: iphone, path: out, retention-days: 7}
+      - name: Save the screenshots to the iphone-app-results branch
+        if: always()
+        run: |
+          mkdir -p out; cd out; date > built.txt; find . -type f -size +90M -delete; git init -q -b iphone-app-results && git add -A && git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Results for ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" iphone-app-results
