@@ -1,8 +1,6 @@
 # Collects public records of official accounts. Results go to a separate branch, never straight to the website.
 name: Account directory
-on:
-  push: {branches: [know-accounts], paths: [tools/fetch-directory.sh, .github/workflows/directory.yml]}
-  workflow_dispatch:
+on: workflow_dispatch
 permissions: {contents: write}
 jobs:
   collect:

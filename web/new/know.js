@@ -81,7 +81,7 @@ function learned() { if (lessons) return lessons; const m = new Map(); for (cons
 // The most likely topics, best first.
 function guess(a) {
   const s = {}, add = (t, n) => { s[t] = (s[t] || 0) + n; }, L = learned(); for (const w of wordsOf(a)) { const c = L.get(w); if (c) for (const t in c) add(t, 2 + Math.min(4, c[t])); if (WORD.has(w)) add(WORD.get(w), 2.5); }
-  (a.t || []).forEach((t, q) => add(t, (a.c === 2 ? 1.8 : .8) - q * .2)); return Object.entries(s).sort((x, y) => y[1] - x[1]).map(x => x[0]);
+  (a.t || []).forEach((t, q) => add(t, (a.c === 2 ? 1.8 : .8) - q * .2)); return Object.entries(s).filter(x => !a.no?.includes(x[0])).sort((x, y) => y[1] - x[1]).map(x => x[0]);
 }
 // What still needs the person: public accounts without a record, a confident reading or an answer.
 const unsorted = () => following().filter(a => a.k !== 'person' && a.c && a.c < 3 && !a.m && !a.pr && !closed(a) && !['queue', 'done'].includes(a.d)), closedOnes = () => following().filter(a => closed(a) && !['queue', 'done'].includes(a.d));
@@ -96,6 +96,6 @@ let picks = []; const home0 = () => /Dar_es_Salaam/.test(Intl.DateTimeFormat().r
 const loadPicks = () => knownFile('picks.json').then(l => { picks = l; }).catch(() => {});
 function officials(t) {
   const no = new Set([...(taste.no || []), ...sugs.map(s => (s.p + ':' + s.h).toLowerCase())]), want = ui.plat === 'all' ? ['ig', 'tt', 'x', 'th'] : [ui.plat], out = [];
-  for (const x of picks) if (x.t.includes(t)) { const p = want.find(k => x[k]); if (!p) continue; const id = idOf(p, x[p]); if (no.has(id) || ['ig', 'tt', 'x', 'th'].some(k => x[k] && acc.get(idOf(k, x[k]))?.f)) continue; out.push({p, h: x[p], n: x.n, y: x.y, t: x.t, ok: 1, z: x.z}); }
+  for (const x of picks) if (x.t.includes(t)) { const p = want.find(k => x[k]); if (!p) continue; const id = idOf(p, x[p]); if (no.has(id) || ['ig', 'tt', 'x', 'th'].some(k => x[k] && acc.get(idOf(k, x[k]))?.f)) continue; out.push({p, h: x[p], n: x.n, y: x.y ? x.y[0].toUpperCase() + x.y.slice(1) : '', t: x.t, ok: 1, z: x.z}); }
   return home0() ? out : out.sort((a, b) => a.z - b.z);
 }
