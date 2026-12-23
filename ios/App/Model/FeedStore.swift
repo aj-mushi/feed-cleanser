@@ -2,47 +2,98 @@ import SwiftUI
 
 enum Decision { case queue, keep, protect, done, clear }
 
-/// Everything on screen comes from here. This version holds the invented sample accounts only: nothing is saved or sent.
+/// Everything on screen comes from here: the invented sample, or the person's own list after signing in.
+/// Decisions stay on this screen for now. Nothing is written back to the saved list.
 @MainActor @Observable
 final class FeedStore {
+    enum Phase: Equatable { case sample, loading, live, failed(String) }
+    private(set) var phase = Phase.sample
     private(set) var accounts: [Account]
     private(set) var weights: [String: Int]
-    let topics: [String]
-    var platform: Platform?
-    private var past: [Account] = []
+    private(set) var topics: [String]
+    private(set) var back = false
+    private(set) var view = Snapshot()
+    var platform: Platform? { didSet { refresh() } }
+    @ObservationIgnored private var past: [Account] = []
+    @ObservationIgnored private var place: [String: Int] = [:]
+    @ObservationIgnored let backend: Backend
+    @ObservationIgnored private let sample: Sample
 
     struct Sample: Decodable { var topics: [String]; var weights: [String: Int]; var accounts: [Account] }
 
-    init(_ sample: Sample = FeedStore.bundled()) { topics = sample.topics; weights = sample.weights; accounts = sample.accounts }
+    /// Worked out once after each change, so a list of thousands stays quick.
+    struct Snapshot {
+        var following: [Account] = [], judged: [String: Judgement] = [:], tally = Tally([], [:])
+        var offTopic: [Account] = [], pending: [Account] = [], queue: [Account] = [], kept: [Account] = []
+        var groups: [(name: String, list: [Account])] = []
+    }
 
+    init(_ sample: Sample = FeedStore.bundled(), backend: Backend? = nil) {
+        self.sample = sample; topics = sample.topics; weights = sample.weights; accounts = sample.accounts; self.backend = backend ?? Backend(); refresh()
+    }
     nonisolated static func bundled() -> Sample {
         guard let url = Bundle.main.url(forResource: "sample", withExtension: "json"), let data = try? Data(contentsOf: url),
               let sample = try? JSONDecoder().decode(Sample.self, from: data) else { fatalError("sample.json is missing from the app") }
         return sample
     }
 
-    var following: [Account] { accounts.filter { $0.f == 1 && (platform == nil || $0.p == platform!.rawValue) } }
-    var tally: Tally { Tally(following, weights) }
-    func judge(_ a: Account) -> Judgement { Rules.judge(a, weights) }
-    func account(_ id: String) -> Account? { accounts.first { $0.id == id } }
+    // MARK: The person's own list
 
-    private var open: [Account] { following.filter { $0.pr != 1 && !["keep", "queue", "done"].contains($0.decision) } }
-    var offTopic: [Account] { open.filter { judge($0).verdict == .off } }
+    var isLive: Bool { phase == .live }
+    var email: String { backend.login?.email ?? "" }
+    var firstName: String { backend.login?.name.split(separator: " ").first.map(String.init) ?? "" }
+
+    func open() async {
+        guard backend.login != nil, phase != .loading else { return }
+        let before = phase; phase = .loading
+        do { adopt(try await backend.load()) }
+        catch BackendError.signedOut { show(sample); phase = .failed("You were signed out. Sign in again.") }
+        catch { phase = before == .live ? .live : .failed("Your list could not be opened. Check your connection and try again.") }
+    }
+    func adopt(_ feed: RemoteFeed) {
+        weights = feed.weights; back = feed.back; accounts = feed.accounts; topics = sample.topics + feed.custom.filter { !sample.topics.contains($0) }
+        past = []; phase = .live; refresh()
+    }
+    func signOut() async { await backend.signOut(); show(sample); phase = .sample }
+    private func show(_ s: Sample) { accounts = s.accounts; weights = s.weights; topics = s.topics; back = false; past = []; platform = nil; refresh() }
+
+    // MARK: Reading
+
+    var tally: Tally { view.tally }
+    var following: [Account] { view.following }
+    var offTopic: [Account] { view.offTopic }
     /// What still needs a decision: off-topic first, then the unclear ones.
-    var pending: [Account] { offTopic + open.filter { judge($0).verdict == .unsure } }
-    var queue: [Account] { following.filter { $0.decision == "queue" } }
-    var kept: [Account] { following.filter { $0.pr == 1 || $0.decision == "keep" } }
+    var pending: [Account] { view.pending }
+    var queue: [Account] { view.queue }
+    var kept: [Account] { view.kept }
+    var groups: [(name: String, list: [Account])] { view.groups }
+    func judge(_ a: Account) -> Judgement { view.judged[a.id] ?? Rules.judge(a, weights, back: back) }
+    func account(_ id: String) -> Account? { place[id].map { accounts[$0] } }
+    /// Accounts still in the feed, so queued ones leave their bubble. Off-topic ones come first.
+    func members(of group: String) -> [Account] { view.groups.first { $0.name == group }?.list ?? [] }
 
     /// The bubble an account belongs to.
     func group(_ a: Account) -> String {
         a.k == "person" ? "People" : (a.c ?? 0) == 0 ? "Not read" : (a.c ?? 0) < 2 || a.topics.isEmpty ? "Unclear" : a.topics[0]
     }
-    /// Accounts still in the feed, so queued ones leave their bubble.
-    func members(of group: String) -> [Account] { following.filter { !["queue", "done"].contains($0.decision) && self.group($0) == group } }
-    var groups: [(name: String, list: [Account])] {
-        Dictionary(grouping: following.filter { !["queue", "done"].contains($0.decision) }, by: group)
-            .map { (name: $0.key, list: $0.value) }.sorted { ($0.list.count, $1.name) > ($1.list.count, $0.name) }
+
+    private func refresh() {
+        var v = Snapshot(); place = Dictionary(accounts.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
+        v.following = accounts.filter { $0.f == 1 && (platform == nil || $0.p == platform!.rawValue) }
+        var unclear: [Account] = [], piles: [String: [Account]] = [:]
+        for a in v.following {
+            let j = Rules.judge(a, weights, back: back); v.judged[a.id] = j
+            if a.decision == "queue" { v.queue.append(a) }
+            if a.pr == 1 || a.decision == "keep" { v.kept.append(a) }
+            if a.pr != 1 && !["keep", "queue", "done"].contains(a.decision) { if j.verdict == .off { v.offTopic.append(a) } else if j.verdict == .unsure { unclear.append(a) } }
+            if !["queue", "done"].contains(a.decision) { if j.verdict == .off { piles[group(a), default: []].insert(a, at: 0) } else { piles[group(a), default: []].append(a) } }
+        }
+        v.pending = v.offTopic + unclear
+        v.groups = piles.map { (name: $0.key, list: $0.value) }.sorted { ($0.list.count, $1.name) > ($1.list.count, $0.name) }
+        v.tally = Tally(v.following, weights, back: back); view = v
     }
+
+    // MARK: Deciding
 
     func decide(_ id: String, _ what: Decision) {
         change(id) { a in
@@ -59,12 +110,19 @@ final class FeedStore {
     func correct(_ id: String, topics: [String]) { change(id) { $0.t = Array(topics.prefix(3)); $0.m = 1; $0.c = 3; $0.k = "public" } }
 
     private func change(_ id: String, _ edit: (inout Account) -> Void) {
-        guard let i = accounts.firstIndex(where: { $0.id == id }) else { return }
-        past.append(accounts[i]); edit(&accounts[i])
+        guard let i = place[id] else { return }
+        past.append(accounts[i]); edit(&accounts[i]); refresh()
     }
-    var canUndo: Bool { !past.isEmpty }
     @discardableResult func undo() -> String? {
-        guard let old = past.popLast(), let i = accounts.firstIndex(where: { $0.id == old.id }) else { return nil }
-        accounts[i] = old; return old.id
+        guard let old = past.popLast(), let i = place[old.id] else { return nil }
+        accounts[i] = old; refresh(); return old.id
     }
+
+    #if DEBUG
+    /// About as many invented accounts as a real list, for screenshots and speed checks.
+    func showBigSample() {
+        let base = sample.accounts, list = (0..<1980).map { i in var a = base[i % base.count]; a.p = "ig"; a.h += ".\(i)"; if i % 3 == 0 { a.k = "person"; a.t = [] }; return a }
+        adopt(RemoteFeed(accounts: list, weights: sample.weights, custom: [], back: false))
+    }
+    #endif
 }

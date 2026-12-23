@@ -29,6 +29,12 @@ final class Journey: XCTestCase {
         app.tabBars.buttons["Clean"].tap(); XCTAssertTrue(app.buttons["Queue 8"].waitForExistence(timeout: 5)); app.buttons["Queue 8"].tap(); sleep(1); shot("9-queue")
         app.tabBars.buttons["Insights"].tap(); sleep(1); shot("10-insights")
     }
+    func test6ProfileAndABigList() {
+        let app = start(); XCTAssertTrue(app.buttons["Profile"].waitForExistence(timeout: 20)); app.buttons["Profile"].tap()
+        XCTAssertTrue(app.buttons["Continue with Google"].waitForExistence(timeout: 5)); sleep(1); shot("15-profile"); app.terminate()
+        let big = start(["-bigSample"]); XCTAssertTrue(bubble(big, "People").waitForExistence(timeout: 20)); sleep(2); shot("16-big-home")
+        bubble(big, "Gossip").tap(); sleep(2); shot("17-big-topic"); bubble(big, "clean").tap(); XCTAssertTrue(big.buttons["action-Queue"].waitForExistence(timeout: 5)); sleep(1); shot("18-big-clean")
+    }
     func test3Dark() {
         let app = start(["-look", "dark"]); let clean = bubble(app, "clean"); XCTAssertTrue(clean.waitForExistence(timeout: 20)); sleep(2); shot("11-home-dark"); clean.tap()
         XCTAssertTrue(app.buttons["action-Queue"].waitForExistence(timeout: 5)); sleep(1); shot("12-clean-dark")

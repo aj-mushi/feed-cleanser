@@ -13,7 +13,7 @@ struct CleanListView: View {
                     ForEach(rows) { a in row(a) }
                 } header: {
                     Picker("Show", selection: $pile) { ForEach(Pile.allCases, id: \.self) { Text("\($0.rawValue) \(count($0))").tag($0) } }.pickerStyle(.segmented).textCase(nil).listRowInsets(.init(top: 4, leading: 0, bottom: 12, trailing: 0))
-                } footer: { if pile == .queue && !rows.isEmpty { Text("Unfollow each one in its app, then tick it here.") } }
+                } footer: { if pile == .queue && !rows.isEmpty { Text(store.isLive ? "This version is read only, so this queue is not saved yet." : "Unfollow each one in its app, then tick it here.") } }
             }
             .overlay { if rows.isEmpty { ContentUnavailableView(pile == .review ? "All reviewed" : "Nothing here yet", systemImage: pile == .review ? "checkmark.circle" : "tray") } }
             .scrollContentBackground(.hidden).background(Color(.mist).ignoresSafeArea())
@@ -83,7 +83,7 @@ struct InsightsView: View {
         .accessibilityElement(children: .ignore).accessibilityLabel("\(name), \(n) of \(of)")
     }
     private var platforms: some View {
-        let all = Platform.allCases.map { p in (p, store.accounts.filter { $0.f == 1 && $0.p == p.rawValue }.count) }, top = max(1, all.map(\.1).max() ?? 1)
+        let all = Platform.allCases.map { p in (p, store.accounts.count { $0.f == 1 && $0.p == p.rawValue }) }, top = max(1, all.map(\.1).max() ?? 1)
         return HStack(alignment: .bottom) {
             ForEach(all, id: \.0) { p, n in
                 VStack(spacing: 8) {

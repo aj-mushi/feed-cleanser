@@ -6,7 +6,14 @@ struct FeedCleanserApp: App {
     @AppStorage("look") private var look = "auto"
     var body: some Scene {
         WindowGroup {
-            RootView().environment(store).tint(.accentColor)
+            RootView().environment(store)
+                .task {
+                    #if DEBUG
+                    if ProcessInfo.processInfo.arguments.contains("-bigSample") { store.showBigSample(); return }
+                    #endif
+                    await store.open()
+                }
+            .tint(.accentColor)
                 .preferredColorScheme(look == "dark" ? .dark : look == "light" ? .light : nil)
         }
     }

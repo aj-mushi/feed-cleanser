@@ -25,7 +25,7 @@ struct CleanSessionView: View {
                         ZStack {
                             ForEach(stack.reversed()) { a in
                                 let top = a.id == current.id
-                                AccountCard(account: a, judgement: store.judge(a), evidence: Rules.evidence(a))
+                                AccountCard(account: a, judgement: store.judge(a), evidence: Rules.evidence(a), link: store.isLive ? a.platform.page(a.h) : nil)
                                     .scaleEffect(top ? 1 : 0.94 + 0.06 * lift).offset(top ? offset : .zero)
                                     .rotationEffect(.degrees(top ? offset.width / 26 : 0), anchor: .bottom)
                                     .accessibilityHidden(!top)
@@ -120,7 +120,7 @@ struct CleanSessionView: View {
             HStack(spacing: 22) {
                 total(.queue, "person.badge.minus", "queued"); total(.keep, "checkmark", "kept"); total(.protect, "checkmark.shield", "protected")
             }
-            Text("Nothing has changed on any platform yet.").font(.subheadline).foregroundStyle(Color(.quiet)).multilineTextAlignment(.center)
+            Text(store.isLive ? "Not saved yet. Your list and your platforms have not changed." : "Nothing has changed on any platform yet.").font(.subheadline).foregroundStyle(Color(.quiet)).multilineTextAlignment(.center)
             Button { dismiss() } label: { Text("Finish").font(.headline).padding(.horizontal, 18).padding(.vertical, 6) }
                 .buttonStyle(.glassProminent).tint(Color(.signal)).foregroundStyle(.white).padding(.top, 6)
         }
@@ -151,7 +151,7 @@ struct CardStyle {
 }
 
 struct AccountCard: View {
-    var account: Account, judgement: Judgement, evidence: Evidence
+    var account: Account, judgement: Judgement, evidence: Evidence, link: URL?
     var body: some View {
         let style = CardStyle(judgement.verdict)
         GeometryReader { geo in
@@ -162,7 +162,10 @@ struct AccountCard: View {
                 Text(tight: account.initials, -6).font(.display(132)).position(x: w / 2, y: h * 0.32).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 5) {
                     Text(tight: account.name, -0.7).font(.display(34)).lineLimit(2).minimumScaleFactor(0.6).accessibilityIdentifier("card-name")
-                    HStack(spacing: 6) { Image(account.platform.logo).resizable().frame(width: 21, height: 21); Text(account.h) }.font(.body).lineLimit(1)
+                    HStack(spacing: 6) { Image(account.platform.logo).resizable().frame(width: 21, height: 21); 
+                        // Only real accounts can be opened. The sample ones are invented.
+                        if let link { Link(destination: link) { HStack(spacing: 5) { Text(account.h); Image(systemName: "arrow.up.right").font(.footnote.weight(.semibold)) } } } else { Text(account.h) }
+                    }.font(.body).lineLimit(1)
                     Label(reason, systemImage: symbol).font(.headline).padding(.top, 9)
                     Label(evidence.label, systemImage: evidence == .you ? "person.fill.checkmark" : "sparkles").font(.subheadline)
                 }
@@ -172,7 +175,7 @@ struct AccountCard: View {
         }
         .background(style.base).clipShape(.rect(cornerRadius: 40, style: .continuous))
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: link == nil ? .combine : .contain)
     }
     private func ring(_ c: [Color], _ r: [CGFloat], _ w: CGFloat, _ at: CGPoint) -> some View {
         ForEach(0..<3, id: \.self) { i in Circle().fill(c[i]).frame(width: r[i] * 2 * w / 358, height: r[i] * 2 * w / 358).position(at) }.accessibilityHidden(true)

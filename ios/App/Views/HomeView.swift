@@ -6,6 +6,7 @@ struct HomeView: View {
     @Environment(\.colorScheme) private var scheme
     @AppStorage("look") private var look = "auto"
     @State private var topic: String?
+    @State private var profile = false
     @Namespace private var glide
 
     var body: some View {
@@ -21,6 +22,9 @@ struct HomeView: View {
         .background(Color(.mist).ignoresSafeArea())
         .onChange(of: store.platform) { if let topic, store.members(of: topic).isEmpty { self.topic = nil } }
         .onChange(of: session == nil) { if let topic, store.members(of: topic).isEmpty { self.topic = nil } }
+        .onChange(of: store.phase) { topic = nil }
+        .overlay { if store.phase == .loading { ProgressView("Opening your feed").padding(28).background(Color(.card), in: .rect(cornerRadius: 28)) } }
+        .sheet(isPresented: $profile) { ProfileView() }
         .sensoryFeedback(.impact(flexibility: .soft), trigger: topic)
     }
 
@@ -29,7 +33,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 0) {
                 if let topic {
                     Text(tight: BubbleField.short(topic), -1.2).font(.display(44)).minimumScaleFactor(0.6).lineLimit(1).frame(height: 62)
-                    Text("\(store.members(of: topic).count) in your feed").font(.headline).fontWeight(.medium).foregroundStyle(Color(.quiet))
+                    Text(count(topic)).font(.headline).fontWeight(.medium).foregroundStyle(Color(.quiet))
                 } else {
                     let t = store.tally
                     Text(tight: t.enough ? "\(t.score ?? 0)%" : "–", -2.4).font(.display(64)).contentTransition(.numericText()).frame(height: 62)
@@ -40,9 +44,19 @@ struct HomeView: View {
             .foregroundStyle(Color(.ink)).dynamicTypeSize(...DynamicTypeSize.accessibility1).accessibilityElement(children: .combine)
             Spacer()
             if topic != nil { RoundGlassButton(label: "All topics", symbol: "xmark") { topic = nil } }
-            else { RoundGlassButton(label: scheme == .dark ? "Light mode" : "Dark mode", symbol: scheme == .dark ? "moon" : "sun.max") { look = scheme == .dark ? "light" : "dark" } }
+            else {
+                GlassEffectContainer(spacing: 10) {
+                    HStack(spacing: 10) {
+                        RoundGlassButton(label: scheme == .dark ? "Light mode" : "Dark mode", symbol: scheme == .dark ? "moon" : "sun.max") { look = scheme == .dark ? "light" : "dark" }
+                        RoundGlassButton(label: "Profile", symbol: store.isLive ? "person.fill" : "person") { profile = true }
+                    }
+                }
+            }
         }
     }
+
+    private static let most = 24
+    private func count(_ topic: String) -> String { let n = store.members(of: topic).count; return n > Self.most ? "\(Self.most) of \(n.formatted()) shown" : "\(n) in your feed" }
 
     private var platforms: some View {
         HStack(spacing: 6) {
@@ -67,7 +81,7 @@ struct HomeView: View {
         var out: [BubbleNode] = []
         if !waiting.isEmpty { out.append(.init(id: "clean", title: "Clean", count: nil, kind: .action, weight: 0)) }
         if let topic {
-            out += store.members(of: topic).prefix(24).map { .init(id: $0.id, title: $0.name, count: nil, kind: kind(store.judge($0).verdict), weight: 1) }
+            out += store.members(of: topic).prefix(Self.most).map { .init(id: $0.id, title: $0.name, count: nil, kind: kind(store.judge($0).verdict), weight: 1) }
             return out
         }
         let all = store.groups, shown = all.count > 14 ? Array(all.prefix(13)) : all
@@ -133,7 +147,7 @@ private struct BubbleView: View {
                 Image(systemName: "play.fill").font(.system(size: 34)).padding(.bottom, 2)
                 Text("Clean").font(.headline)
             } else {
-                if let count = node.count { Text(count, format: .number).font(.display(radius > 46 ? 23 : 18, relativeTo: .title3)).contentTransition(.numericText()) }
+                if let count = node.count { Text(count, format: .number.notation(.compactName)).font(.display(radius > 46 ? 23 : 18, relativeTo: .title3)).contentTransition(.numericText()) }
                 Text(BubbleField.short(node.title)).font(radius > 46 ? .subheadline : .footnote).fontWeight(.medium).lineLimit(node.count == nil ? 2 : 1).multilineTextAlignment(.center).minimumScaleFactor(0.7)
             }
         }

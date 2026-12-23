@@ -30,7 +30,7 @@ jobs:
           xcrun simctl io "$SIM" recordVideo --codec h264 --force ../out/recording.mp4 & REC=$!
           set +e; xcodebuild test-without-building -project FeedCleanser.xcodeproj -scheme FeedCleanser -destination "id=$SIM" -derivedDataPath dd -parallel-testing-enabled NO -resultBundlePath ../out/r.xcresult > ../out/test.txt 2>&1; CODE=$?
           kill -INT $REC; wait $REC
-          grep -E "error:|Test Case.*(passed|failed)|Executed|AUDIT" ../out/test.txt | cut -c1-1500
+          grep -E "error:|Test Case.*(passed|failed)|Executed|AUDIT|SPEED" ../out/test.txt | cut -c1-1500
           xcrun xcresulttool export attachments --path ../out/r.xcresult --output-path ../out/shots; rm -rf ../out/r.xcresult
           exit $CODE
       - if: always()
