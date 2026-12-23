@@ -1218,7 +1218,7 @@ function profile() {
   ${store && !demo ? `<div class="box">${points.map(p => `<div class="item"><span class="av">${i('clock-counter-clockwise')}</span><span class="t"><b>${day(p.at)}</b><span class="q">${esc(tr(p.why))}, ${fmt(p.n)}</span></span><button class="round" data-a="askpoint" data-k="${esc(p.id)}" aria-label="Restore ${day(p.at)}">${i('arrow-counter-clockwise')}</button></div>`).join('')}<button class="sumrow" data-a="point" style="width:100%;min-height:54px;color:var(--tint);font-weight:500">${i('bookmark-simple')}Save a restore point</button></div>` : ''}
   <div class="tools"><button class="act" data-a="guide">${i('compass')}Set up</button><button class="act" data-a="remind" aria-pressed="${!!taste.rem}">${i('calendar-plus')}Reminder</button></div>
   <div class="tools"><button class="act" data-a="backup">${i('arrow-down')}Download</button><label class="act">${i('arrow-up')}Restore<input type="file" id="fBack" accept=".json"></label><button class="act" data-a="wipeask">${i('trash')}Delete</button></div>
-  <div class="two">${u ? `<button class="cta plain" data-a="signout">${i('sign-out')}Sign out</button>` : `<button class="cta" data-a="signin">Sign in</button>`}<a class="cta plain" href="./">Current app</a></div>${u ? `<p class="q s" style="overflow-wrap:anywhere">${esc(u.mail)} · <a href="privacy.html">Privacy</a></p>` : ''}`,
+  <div class="two">${u ? `<button class="cta plain" data-a="signout">${i('sign-out')}Sign out</button>` : `<button class="cta" data-a="signin">Sign in</button>`}<a class="cta plain" href="classic.html">Earlier app</a></div>${u ? `<p class="q s" style="overflow-wrap:anywhere">${esc(u.mail)} · <a href="privacy.html">Privacy</a></p>` : ''}`,
     {
       closed: () => {
         S.prof = false;

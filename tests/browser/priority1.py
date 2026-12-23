@@ -8,7 +8,7 @@ with sync_playwright() as p:
         g = c.new_page(); g.on('pageerror', lambda e: errs.append(str(e))); g.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'websocket' not in m.text.lower() else None)
         g.route('**/config.js', lambda r: r.fulfill(content_type='text/javascript', body="window.FEED_CLEANSER={url:'%s',key:'%s'}" % (('https://demo.supabase.co', 'k') if cloud else ('', ''))))
         if cloud: g.route('https://demo.supabase.co/**', cloud)
-        g.goto(url or URL); g.wait_for_timeout(700)
+        g.goto(url or URL + 'classic.html'); g.wait_for_timeout(700)
         if not cloud: g.click('#gLook')
         elif not state: g.fill('#gEmail', 'sample@example.com'); g.click('#gSend'); g.wait_for_timeout(250); g.fill('#gDigits', '123456'); g.click('#gCheck')
         g.wait_for_timeout(1000); return g
