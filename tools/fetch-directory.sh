@@ -13,5 +13,6 @@ for p in P106 P31 P641 P452 P136 P101; do get $p "SELECT DISTINCT ?i ?v WHERE { 
 for p in P106 P31 P641 P452 P136 P101; do get $p-names "SELECT DISTINCT ?v ?l WHERE { { $ANY } UNION { ?i wdt:P2002 ?h } ?i wdt:$p ?v . ?v rdfs:label ?l . FILTER(LANG(?l) = \"en\") }"; done
 get names "SELECT DISTINCT ?i ?l ?s WHERE { { $ANY } UNION { ?i wdt:P2002 ?h . ?i wikibase:sitelinks ?q . FILTER(?q > 2) } ?i rdfs:label ?l . FILTER(LANG(?l) = \"en\") ?i wikibase:sitelinks ?s }"
 get about "SELECT DISTINCT ?i ?d WHERE { { $ANY } UNION { ?i wdt:P2002 ?h . ?i wikibase:sitelinks ?q . FILTER(?q > 2) } ?i schema:description ?d . FILTER(LANG(?d) = \"en\") }"
+get gone "SELECT DISTINCT ?i WHERE { { $ANY } UNION { ?i wdt:P2002 ?h } ?i wdt:P570 ?w }"
 get tz "SELECT DISTINCT ?i WHERE { $ANY { ?i wdt:P27 wd:Q924 } UNION { ?i wdt:P17 wd:Q924 } }"
 gzip -9 *.tsv; ls -la
