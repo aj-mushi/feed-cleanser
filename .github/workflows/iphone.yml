@@ -39,5 +39,5 @@ jobs:
       - name: Save the screenshots to the iphone-app-results branch
         if: always()
         run: |
-          mkdir -p out; cd out; date > built.txt; git init -q -b iphone-app-results && git add -A && git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Results for ${GITHUB_SHA}"
+          mkdir -p out; cd out; date > built.txt; find . -type f -size +90M -delete; git init -q -b iphone-app-results && git add -A && git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Results for ${GITHUB_SHA}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" iphone-app-results
