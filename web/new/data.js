@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fmt = n => (n == null ? 'Not set' : Number(n).toLocaleString());
-const day = t => new Date(t).toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'});
+const day = t => new Date(t).toLocaleDateString(LOCALE, {day: 'numeric', month: 'short', year: 'numeric'});
 const LABEL = {
   fits: 'Fits',
   kept: 'Kept by you',
@@ -206,7 +206,9 @@ function applyBackup(b) {
     rules: b.taste?.rules || {},
     ...(b.taste?.profiles && {profiles: b.taste.profiles}),
     ...(b.taste?.past && {past: b.taste.past}),
-    ...Object.fromEntries(['act', 'recs', 'no', 'log', 'rem', 'hi', 'mix', 'days'].filter(k => b.taste?.[k]).map(k => [k, b.taste[k]])),
+    ...Object.fromEntries(
+      ['act', 'recs', 'no', 'log', 'rem', 'hi', 'mix', 'days', 'okAsk'].filter(k => b.taste?.[k]).map(k => [k, b.taste[k]]),
+    ),
   };
   counts = b.counts || {};
   sugs = b.sugs || [];

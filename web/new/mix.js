@@ -137,7 +137,7 @@ function monthSummary(now = new Date()) {
     out = [...acc.values()].filter(a => a.d === 'done' && a.at2 >= from && (ui.plat === 'all' || a.p === ui.plat)),
     days = scoreLine().filter(r => r.t >= from);
   return {
-    name: now.toLocaleDateString(undefined, {month: 'long'}),
+    name: now.toLocaleDateString(LOCALE, {month: 'long'}),
     un: out.length,
     ok: out.filter(a => a.ok).length,
     from: days.length > 1 ? days[0].v : null,

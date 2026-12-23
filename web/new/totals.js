@@ -234,7 +234,7 @@ async function baDraw(x, name) {
       g.font = font;
       g.fillStyle = col;
       g.textAlign = al;
-      g.fillText(s, X, Y);
+      g.fillText(tr(s), X, Y);
     },
     ball = (X, Y, r, col, deep) => {
       g.save();

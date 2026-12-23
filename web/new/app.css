@@ -2621,3 +2621,27 @@ img.av {
     margin: auto;
   }
 }
+
+.langs {
+  display: flex;
+  gap: 18px;
+  margin: 0;
+}
+.langs button {
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--quiet);
+}
+:root:lang(en) .langs [data-lang='en'],
+:root:lang(sw) .langs [data-lang='sw'] {
+  color: var(--tint);
+}
+
+.head .pair {
+  flex: none;
+}
+.tools .act,
+.acts .act {
+  min-width: 0;
+}
