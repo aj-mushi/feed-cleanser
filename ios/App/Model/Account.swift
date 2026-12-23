@@ -6,7 +6,8 @@ enum Platform: String, CaseIterable, Identifiable {
     var name: String { switch self { case .ig: "Instagram"; case .tt: "TikTok"; case .x: "X"; case .th: "Threads" } }
     func page(_ handle: String) -> URL? {
         guard handle.range(of: "^[A-Za-z0-9_][A-Za-z0-9._]*$", options: .regularExpression) != nil else { return nil }
-        return URL(string: switch self { case .ig: "https://www.instagram.com/\(handle)/"; case .tt: "https://www.tiktok.com/@\(handle)"; case .x: "https://x.com/\(handle)"; case .th: "https://www.threads.com/@\(handle)" })
+        let page = switch self { case .ig: "https://www.instagram.com/\(handle)/"; case .tt: "https://www.tiktok.com/@\(handle)"; case .x: "https://x.com/\(handle)"; case .th: "https://www.threads.com/@\(handle)" }
+        return URL(string: page)
     }
     var logo: String { switch self { case .ig: "logo-instagram"; case .tt: "logo-tiktok"; case .x: "logo-x"; case .th: "logo-threads" } }
 }
