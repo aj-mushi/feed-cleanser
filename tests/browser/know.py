@@ -4,7 +4,7 @@ Run: python3 tests/browser/know.py"""
 from kit import *
 SOON = 1764547200
 with sync_playwright() as p:
-    B = p.chromium.launch(); errs = []; URL = serve(WEB); sent = []
+    B = getattr(p, os.environ.get('ENGINE', 'chromium')).launch(); errs = []; URL = serve(WEB); sent = []
     def page(cloud, w=402, h=874, dark=False):
         c = B.new_context(viewport={'width': w, 'height': h}, device_scale_factor=2, service_workers='block', has_touch=True, is_mobile=True, color_scheme='dark' if dark else 'light', timezone_id='Africa/Dar_es_Salaam', accept_downloads=True); g = c.new_page()
         g.on('pageerror', lambda e: errs.append(str(e))); g.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'websocket' not in m.text.lower() else None); g.on('request', lambda r: sent.append((r.method, r.url, r.post_data or '')))
@@ -30,7 +30,7 @@ with sync_playwright() as p:
     check('Sort', 'Ticked ones are confirmed, the other goes back to unclear', [1, ['Fashion & beauty'], 3, [], 1], [R['ig:mitindo.sample0']['m'], R['ig:mitindo.sample0']['t'], R['ig:mitindo.sample0']['c'], R['ig:plain.sample']['t'], R['ig:plain.sample']['c']]); check('Sort', 'Closed ones are cleared', 'done', R['ig:__deleted__1abc'].get('d'))
     shot(g, 'k6-one'); g.click('#sLater') if 'plain' in tx(g, '.asked') else None; g.wait_for_timeout(600); g.locator('#sField [data-b="t:Music"]').evaluate('b=>b.click()'); g.wait_for_timeout(1000); shot(g, 'k7-same'); check('Sort', 'Offers the ones with the same word', True, 'too?' in tx(g, '.quest') and g.locator('.ticks button').count() >= 2); tap(g, '#sOk'); g.wait_for_timeout(1300); R = C.rows(); check('Sort', 'One answer sorts them all', 4, sum(R[f'ig:zuri_{i}_kaka'].get('t') == ['Music'] for i in range(4)))
     g.click('#sBack'); g.wait_for_timeout(1300); check('Sort', 'Undo takes the group back', 1, sum(C.rows()[f'ig:zuri_{i}_kaka'].get('t') == ['Music'] for i in range(4))); tap(g, '#sOk') if g.locator('.ticks').count() else None
-    tap(g, '[data-a=shutpanel]', 900); tab(g, 'insights'); shot(g, 'k8-insights'); check('Insights', 'Says how much is confirmed', True, 'confirmed' in tx(g, '.kn') and 'Public records 4' in tx(g, '.kn'))
+    tap(g, '[data-a=shutpanel]', 900); tab(g, 'insights'); shot(g, 'k8-insights'); check('Insights', 'Says how many have a clear topic', True, 'have a clear topic' in tx(g, '.kn') and 'Public records 4' in tx(g, '.kn'))
     # ---- Reactions
     like = lambda h, t: {'title': h, 'string_list_data': [{'href': 'https://www.instagram.com/p/x/', 'value': 'x', 'timestamp': t}]}; new = lambda h, t: {'timestamp': t, 'media': [], 'label_values': [{'label': 'URL', 'value': 'https://x'}, {'title': 'Owner', 'dict': [{'dict': [{'label': 'Name', 'value': 'Someone Else'}, {'label': 'Username', 'value': h}]}]}]}
     b = io.BytesIO(); z = zipfile.ZipFile(b, 'w', zipfile.ZIP_DEFLATED); A = 'your_instagram_activity/'

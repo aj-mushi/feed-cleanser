@@ -59,7 +59,7 @@ Light mode | Mwonekano wa mwanga
 Dark mode | Mwonekano wa giza
 Match my phone | Fuata simu yangu
 Language | Lugha
-Draft translation. Tell us what sounds wrong. | Tafsiri ya awali. Tuambie kisichosikika vizuri.
+Draft translation. Tell us what sounds wrong. | Hii ni tafsiri ya majaribio. Tujulishe tunachoweza kuboresha.
 
 # Sign in
 Continue with Google | Endelea na Google
@@ -69,8 +69,8 @@ Sign out | Toka
 Sign in by email | Ingia kwa barua pepe
 Code from the email | Namba kutoka kwenye barua pepe
 Use another email | Tumia barua pepe nyingine
-Look around with sample accounts | Jaribu kwa akaunti za mfano
-Never asks for your social media passwords. | Haiombi kamwe nywila za mitandao yako.
+Try it with sample accounts | Jaribu kwa akaunti za mfano
+Never asks for your social media passwords. Files are read on your phone. Your list is saved to your account when you sign in, and AI reading is optional. | Hatuombi kamwe nenosiri la mitandao yako. Faili zinasomwa kwenye simu yako. Ukiingia, orodha yako inahifadhiwa kwenye akaunti yako, na kusoma kwa AI ni hiari.
 Privacy | Faragha
 Sign-in is not connected yet. You can still look around with sample accounts. | Kuingia bado hakujaunganishwa. Unaweza kujaribu kwa akaunti za mfano.
 We sent an email to *. Type the code in it, or open its link in this same browser. | Tumetuma barua pepe kwa *. Andika namba iliyomo, au fungua kiungo chake kwenye kivinjari hiki hiki.
@@ -84,11 +84,18 @@ Saving | Inahifadhi
 Sample accounts. Import to begin. | Akaunti za mfano. Ingiza orodha yako kuanza.
 # account saved to your account | Akaunti # imehifadhiwa
 # accounts saved to your account | Akaunti # zimehifadhiwa
-Looking around | Unajaribu
+Looking around | Hali ya majaribio
+
+See who deserves a place in your feed. | Ona nani anastahili nafasi kwenye mlisho wako.
+Checks who you follow on Instagram, TikTok, X and Threads against what you want more of. You decide, and nothing is unfollowed for you. | Inalinganisha unaowafuata Instagram, TikTok, X na Threads na mambo unayotaka zaidi. Wewe ndiye unayeamua. Hakuna akaunti itakayoachwa kufuatwa bila wewe.
 
 # Home
-of your feed fits you | ya mlisho wako inakufaa
-of the sample list fits you | ya orodha ya mfano inakufaa
+*, # account, off-topic | *, akaunti #, nje ya mada
+*, # accounts, off-topic | *, akaunti #, nje ya mada
+*, # account, fits | *, akaunti #, inakufaa
+*, # accounts, fits | *, akaunti #, zinakufaa
+of who you follow fits you | ya unaowafuata wanakufaa
+of these sample accounts fit you | ya akaunti hizi za mfano zinakufaa
 accounts followed | akaunti unazofuata
 Import to begin | Ingiza orodha kuanza
 # account | Akaunti #
@@ -108,7 +115,6 @@ Sort # | Panga #
 Sort, # unclear | Panga, # hazieleweki
 Clean, # to review | Safisha, # za kukagua
 # to read | # za kusoma
-# of # | # kati ya #
 Stop reading | Acha kusoma
 Set up | Weka mipangilio
 * file ready? | Faili la * liko tayari?
@@ -158,7 +164,7 @@ Kept, # | Ulizobakiza, #
 Select several | Chagua kadhaa
 Stop selecting | Acha kuchagua
 Select * | Chagua *
-Start cleaning | Anza kusafisha
+Start | Anza
 Name or topic | Jina au mada
 Search the accounts you follow | Tafuta kwenye akaunti unazofuata
 Queue to unfollow | Weka kwenye foleni ya kuacha kufuata
@@ -189,11 +195,11 @@ Select some first | Chagua kwanza
 # kept | # zimebakizwa
 * queued | * iko kwenye foleni
 * kept | * imebakizwa
-* unfollowed | Umeacha kufuata *
+* marked as unfollowed | Umeweka alama kuwa umeacha kufuata *
 * is protected | * imelindwa
 * is no longer protected, and goes back to normal review | * hailindwi tena, na inarudi kwenye ukaguzi wa kawaida
 Back in review | Imerudi kwenye ukaguzi
-Back in your queue | Imerudi kwenye foleni
+Back in your queue. The platform itself has not changed. | Imerudi kwenye foleni. Mtandao wenyewe haujabadilika.
 Off your queue | Imetoka kwenye foleni
 Protected. Remove that first. | Imelindwa. Ondoa ulinzi kwanza.
 # of # reviewed | # kati ya # zimekaguliwa
@@ -216,6 +222,18 @@ One in, one out? | Moja iingie, moja itoke?
 Keep both | Bakiza zote mbili
 Swap | Badilisha
 You want less *. This only adds it to your queue. | Unataka * kidogo. Hii inaiweka tu kwenye foleni yako.
+
+Queue: unfollow later. Protect: never suggest it again. | Foleni: acha kufuata baadaye. Linda: isipendekezwe tena kamwe.
+You want more *, but less * | Unataka * zaidi, lakini * kidogo
+You want less * | Unataka * kidogo
+You want more * | Unataka * zaidi
+You never react to it | Huwa huigusi kabisa
+AI suggestion | Pendekezo la AI
+Confirmed by you | Umethibitisha wewe
+Name hint only | Kisio kutokana na jina tu
+No evidence | Hakuna ushahidi
+Not read yet | Bado haijasomwa
+Public record: * | Kumbukumbu ya umma: *
 
 # One account
 I know them | Namjua
@@ -252,14 +270,17 @@ Which are *? | Zipi zinahusu *?
 Tick the right ones. The rest go back to unclear. | Weka tiki kwenye zilizo sahihi. Zilizobaki zinarudi kwenye zisizoeleweka.
 * too? | Na hizi pia ni *?
 These also have “*” in the name. | Hizi pia zina “*” kwenye jina.
-*, suggested | *, inapendekezwa
+*, a guess | *, kisio
 Another topic | Mada nyingine
 That’s all for now | Ni hizo tu kwa sasa
 All sorted | Zote zimepangwa
 The app knows # of # accounts. | Programu inazijua akaunti # kati ya #.
 
+Dashed ones are guesses from the name. Look at the profile if you are not sure. | Zenye mstari wa nukta ni makisio kutokana na jina. Angalia wasifu kama huna uhakika.
+Nothing to go on yet. Look at the profile, or choose Later. | Bado hakuna taarifa. Angalia wasifu, au chagua Baadaye.
+
 # Discover
-Emptier bubbles need you most | Vilivyo tupu vinakuhitaji zaidi
+Emptier means you follow fewer | Tupu zaidi: unafuata chache
 Choose what you want more of | Chagua unachotaka zaidi
 Choose topics | Chagua mada
 Saved to follow, # | Zilizohifadhiwa za kufuata, #
@@ -301,9 +322,9 @@ Set # | Weka #
 No topics found in that. Try naming what you like. | Hakuna mada iliyopatikana hapo. Jaribu kutaja unachopenda.
 
 # Insights
-How well the app knows them | Programu inazijua kiasi gani
+How well the app knows them | Programu inaelewa akaunti ngapi
 # of # | # kati ya #
-confirmed | zimethibitishwa
+have a clear topic | zina mada inayoeleweka
 You # · Public records # · AI # · Guesses # · Unclear # | Wewe # · Kumbukumbu za umma # · AI # · Makisio # · Hazieleweki #
 Import your Instagram likes and comments to see who you never react to. | Ingiza likes na maoni yako ya Instagram uone akaunti ambazo huwa huzigusi.
 Since * | Tangu *
@@ -454,8 +475,8 @@ Choose one or more | Chagua moja au zaidi
 Nothing to avoid | Hakuna cha kuepuka
 Step # of # | Hatua # kati ya #
 Bring in who you follow | Leta orodha ya unaowafuata
-* prepares the file and tells you when it is ready. That can take a few minutes or a few days. Read on this phone. Never uploaded, and never your password. | * inaandaa faili na kukujulisha likiwa tayari. Inaweza kuchukua dakika au siku chache. Linasomwa kwenye simu hii. Halipakiwi popote, na hatuombi nywila yako.
-Read on this phone. Never uploaded, and never your password. | Linasomwa kwenye simu hii. Halipakiwi popote, na hatuombi nywila yako.
+* prepares the file and tells you when it is ready. That can take a few minutes or a few days. Read on this phone. Never uploaded, and never your password. | * inaandaa faili na kukujulisha likiwa tayari. Inaweza kuchukua dakika au siku chache. Linasomwa kwenye simu hii. Halipakiwi popote, na hatuombi nenosiri lako.
+Read on this phone. Never uploaded, and never your password. | Linasomwa kwenye simu hii. Halipakiwi popote, na hatuombi nenosiri lako.
 Open * | Fungua *
 I have it | Ninalo
 I asked for it | Nimeliomba
@@ -563,9 +584,9 @@ Data & analytics | Data na uchambuzi
 Data | Data
 Technology | Teknolojia
 Tech | Teknolojia
-Programming | Programu za kompyuta
-Code | Kodi
-Football | Mpira wa miguu
+Programming | Uandishi wa programu
+Code | Programu
+Football | Soka
 Other sports | Michezo mingine
 Sports | Michezo
 Gaming | Michezo ya video
@@ -598,7 +619,7 @@ Shopping & promos | Manunuzi na matangazo
 Shopping | Manunuzi
 Gossip | Udaku
 Drama | Drama
-Clickbait | Vichwa vya kunasa
+Clickbait | Habari za kunasa
 Less * | * kidogo
 More * | * zaidi
 *, percent | *, asilimia

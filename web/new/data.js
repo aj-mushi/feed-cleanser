@@ -207,7 +207,7 @@ function applyBackup(b) {
     ...(b.taste?.profiles && {profiles: b.taste.profiles}),
     ...(b.taste?.past && {past: b.taste.past}),
     ...Object.fromEntries(
-      ['act', 'recs', 'no', 'log', 'rem', 'hi', 'mix', 'days', 'okAsk'].filter(k => b.taste?.[k]).map(k => [k, b.taste[k]]),
+      ['act', 'recs', 'no', 'log', 'rem', 'hi', 'mix', 'days', 'okAsk', 'tips'].filter(k => b.taste?.[k]).map(k => [k, b.taste[k]]),
     ),
   };
   counts = b.counts || {};

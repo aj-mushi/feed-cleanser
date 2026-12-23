@@ -2,7 +2,7 @@
 Run: pip install playwright && playwright install chromium && python3 tests/browser/priority1.py [folder with an older web/ for the rollback check]"""
 from kit import *
 with sync_playwright() as p:
-    B = p.chromium.launch(); errs = []
+    B = getattr(p, os.environ.get('ENGINE', 'chromium')).launch(); errs = []
     def page(cloud=None, url=None, w=390, h=844, state=None, dark=False):
         c = B.new_context(viewport={'width': w, 'height': h}, device_scale_factor=2, service_workers='block', storage_state=state, has_touch=True, is_mobile=w < 700, color_scheme='dark' if dark else 'light', timezone_id='Africa/Dar_es_Salaam')
         g = c.new_page(); g.on('pageerror', lambda e: errs.append(str(e))); g.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'websocket' not in m.text.lower() else None)

@@ -88,7 +88,7 @@ const TABS = [
   ['insights', 'chart-bar', 'Insights'],
 ];
 $('tabs').innerHTML =
-  `<div class="dock glass"><i class="pill"></i>${TABS.map(([k, ic, n]) => `<button data-a="tab" data-k="${k}">${i(ic)}<span>${n}</span></button>`).join('')}</div><button class="plus round glass" data-a="tab" data-k="import" aria-label="Import">${i('plus-b')}</button>`;
+  `<div class="dock glass"><i class="pill"></i>${TABS.map(([k, ic, n]) => `<button data-a="tab" data-k="${k}">${i(ic)}<span>${n}</span></button>`).join('')}</div><button class="plus round glass" data-a="tab" data-k="import" aria-label="Import">${i('plus-b')}<span>Import</span></button>`;
 function tabs() {
   const at = TABS.findIndex(t => t[0] === S.tab),
     pill = $('tabs').querySelector('.pill'),
@@ -216,7 +216,7 @@ const bead = el => {
 function home() {
   const el = $('home');
   if (!homeField) {
-    el.innerHTML = `<div class="head"><div id="hTop" aria-live="polite"></div><div class="pair" id="hBtns"></div></div>${platRow()}<p class="legend" id="hKey"><span><i class="fits"></i>Fits</span><span><i></i>Neutral</span><span><i class="off"></i>Off-topic</span></p><div class="field" id="hField"></div><div id="hPill"></div>`;
+    el.innerHTML = `<div class="head"><div id="hTop" aria-live="polite"></div><div class="pair" id="hBtns"></div></div>${platRow()}<p class="legend" id="hKey"><span><i class="fits"></i>Fits ${i('arrow-up-b')}</span><span><i></i>Neutral</span><span><i class="off"></i>Off-topic ${i('arrow-down-b')}</span></p><div class="field" id="hField"></div><div id="hPill"></div>`;
     homeField = new Field($('hField'), tapHome, {slip: 0});
     homeField.view = 'home';
     homeField.floor = 84;
@@ -228,7 +228,7 @@ function home() {
   const mine = S.topic ? l.filter(a => inTopic(a, S.topic)) : null;
   $('hTop').innerHTML = mine
     ? `<h1 class="word">${esc(short(S.topic))}</h1><p>${mine.length > 22 ? `22 of ${fmt(mine.length)} shown` : plural(mine.length, 'account')}</p>`
-    : `<h1>${n.enough ? n.score + '%' : fmt(l.length)}</h1><p>${n.enough ? '<button data-a="score" class="why">' + (demo ? 'of the sample list fits you' : 'of your feed fits you') + i('question') + '</button>' : l.length ? 'accounts followed' : 'Import to begin'}</p>`;
+    : `<h1>${n.enough ? n.score + '%' : fmt(l.length)}</h1><p>${n.enough ? '<button data-a="score" class="why">' + (demo ? 'of these sample accounts fit you' : 'of who you follow fits you') + i('question') + '</button>' : l.length ? 'accounts followed' : 'Import to begin'}</p>`;
   $('hBtns').innerHTML = mine
     ? `<button class="round glass" data-a="untopic" aria-label="All topics">${i('x')}</button>`
     : `<button class="round glass" data-a="theme" aria-label="${isDark() ? 'Light mode' : 'Dark mode'}">${i(isDark() ? 'moon' : 'sun')}</button><button class="round glass" data-a="profile" aria-label="Profile">${i(store ? 'user-f' : 'user')}</button>`;
@@ -270,8 +270,8 @@ function topicNodes(l) {
       id: 't:' + x.t,
       kind: x.kind,
       weight: x.n,
-      label: `${x.t}, ${plural(x.n, 'account')}`,
-      html: `<b>${fmt(x.n)}</b><span>${esc(short(x.t))}</span>`,
+      label: `${x.t}, ${plural(x.n, 'account')}${x.kind === 'off' ? ', off-topic' : x.kind === 'fits' ? ', fits' : ''}`,
+      html: `${x.kind === 'off' ? i('arrow-down-b', 'way') : x.kind === 'fits' ? i('arrow-up-b', 'way') : ''}<b>${fmt(x.n)}</b><span>${esc(short(x.t))}</span>`,
     })),
   ];
 }
@@ -344,7 +344,7 @@ function clean() {
     done: `<button class="round" data-a="back" aria-label="Back to the queue">${i('arrow-counter-clockwise')}</button>`,
     kept: `<button class="round" data-a="back" aria-label="Back to review">${i('arrow-counter-clockwise')}</button>`,
   }[S.pile];
-  const html = `<div class="scroll"><div class="head"><div><h1>${fmt(l.length)}</h1><p>${S.q ? 'found' : PILES[S.pile][1].toLowerCase()}</p></div><div class="pair">${l.length && (S.pile === 'review' || S.q) ? `<button class="round glass" data-a="select" aria-label="${S.sel ? 'Stop selecting' : 'Select several'}" aria-pressed="${!!S.sel}">${i(S.sel ? 'x' : 'list-plus')}</button>` : ''}${S.pile === 'review' && l.length && !S.q && !S.sel ? `<button class="round solid" style="width:56px;height:56px" data-a="start" aria-label="Start cleaning">${i('play-b')}</button>` : ''}</div></div>
+  const html = `<div class="scroll"><div class="head"><div><h1>${fmt(l.length)}</h1><p>${S.q ? 'found' : PILES[S.pile][1].toLowerCase()}</p></div><div class="pair">${l.length && (S.pile === 'review' || S.q) ? `<button class="round glass" data-a="select" aria-label="${S.sel ? 'Stop selecting' : 'Select several'}" aria-pressed="${!!S.sel}">${i(S.sel ? 'x' : 'list-plus')}</button>` : ''}${S.pile === 'review' && l.length && !S.q && !S.sel ? `<button class="solid begin" data-a="start">${i('cards')}Start</button>` : ''}</div></div>
   <label class="find">${i('magnifying-glass')}<input id="q" type="search" value="${esc(S.q)}" placeholder="Name or topic" aria-label="Search the accounts you follow" autocomplete="off" enterkeyhint="search"></label>
   ${platRow().replace('class="plats"', 'class="plats" style="padding-inline:0"')}${slide(Object.keys(PILES), S.pile, 'pile', k => `aria-label="${PILES[k][1]}, ${L[k].length}"><span class="sg">${i(PILES[k][0])}${L[k].length > 999 ? Math.floor(L[k].length / 1000) + 'k' : L[k].length}</span><small>${PILES[k][2]}</small>`).replace('class="seg"', 'class="seg tall"')}
   ${
@@ -411,7 +411,9 @@ function session(kind, from) {
     {
       name: 'session',
       draw(el) {
-        el.innerHTML = `<div class="ptop"><button class="round glass" data-a="shutpanel" aria-label="Close">${i('x')}</button><div class="steps mid" role="img"></div><button class="round glass" id="sUndo" aria-label="Undo" disabled>${i('arrow-counter-clockwise')}</button></div><div class="stage"><div class="deck"></div>${stamp({queue: 'user-minus-b', keep: 'heart-b', protect: 'shield-check-b', skip: 'skip-forward-b'})}<div class="acts glass"></div></div>`;
+        el.innerHTML = `<div class="ptop"><button class="round glass" data-a="shutpanel" aria-label="Close">${i('x')}</button><div class="steps mid" role="img"></div><button class="round glass" id="sUndo" aria-label="Undo" disabled>${i('arrow-counter-clockwise')}</button></div>${taste.tips ? '' : '<p class="q s hint">Queue: unfollow later. Protect: never suggest it again.</p>'}<div class="stage"><div class="deck"></div>${stamp({queue: 'user-minus-b', keep: 'heart-b', protect: 'shield-check-b', skip: 'skip-forward-b'})}<div class="acts glass"></div></div>`;
+        taste.tips = 1;
+        saveRun();
         const left = () => r.ids.filter(id => !r.res[id] && canReview(acc.get(id))),
           steps = () => {
             const {seen, total} = runCount(),
@@ -518,11 +520,20 @@ const art = a => {
     ic = t && faceOf(t);
   return `<div class="art" data-f="${t ? patternOf(t) : 0}" aria-hidden="true"><i></i><i></i>${t ? `<s>${i(ic).repeat(6)}</s>` : ''}<i>${t ? i(ic) : initials(a)}</i><u></u><u></u><u></u></div>`;
 };
+// Why this account is up for review, in the person's own terms.
+function because(a) {
+  const up = (a.t || []).filter(t => taste.w[t] > 0),
+    down = (a.t || []).filter(t => taste.w[t] < 0);
+  if (up.length && down.length) return `You want more ${up[0]}, but less ${down[0]}`;
+  if (down.length) return `You want less ${down[0]}`;
+  if (quiet(a)) return 'You never react to it';
+  return up.length ? `You want more ${up[0]}` : '';
+}
 function cleanCard(a) {
   if (!a) return '';
   const j = J(a),
     sure = evidenceOf(a);
-  return `<div class="face ${j.v === 'off' ? '' : 'calm'}">${art(a)}<div class="low"><h2>${esc(nameOf(a))}</h2><span class="at">${logo(a.p)}${esc(a.h)}${a.b ? ' · follows you' : ''}</span>${a.y ? `<p>${esc(a.y)}</p>` : ''}<div class="chips">${(a.t || []).map(t => `<span class="chip">${taste.w[t] < 0 ? i('arrow-down-b') : taste.w[t] > 0 ? i('arrow-up-b') : ''}${esc(t)}</span>`).join('')}${a.s === 'wiki' ? `<span class="chip">${i('shield-check')}${esc(a.w || 'Official')}</span>` : ''}${reacts(a) ? `<span class="chip">${i('heart')}${esc(reacts(a))}</span>` : ''}${sure === 'hint' ? `<span class="chip">${i('question')}Name only</span>` : j.v === 'unsure' && !a.t?.length ? `<span class="chip">${i('question')}Unclear</span>` : ''}</div></div></div>`;
+  return `<div class="face ${j.v === 'off' ? '' : 'calm'}">${art(a)}<div class="low"><h2>${esc(nameOf(a))}</h2><span class="at">${logo(a.p)}${esc(a.h)}${a.b ? ' · follows you' : ''}</span>${because(a) ? `<p class="because">${esc(because(a))}</p>` : ''}${a.y ? `<p>${esc(a.y)}</p>` : ''}<p class="src">${esc(proofOf(a))}</p><div class="chips">${(a.t || []).map(t => `<span class="chip">${taste.w[t] < 0 ? i('arrow-down-b') : taste.w[t] > 0 ? i('arrow-up-b') : ''}${esc(t)}</span>`).join('')}${a.s === 'wiki' ? `<span class="chip">${i('shield-check')}${esc(a.w || 'Official')}</span>` : ''}${reacts(a) ? `<span class="chip">${i('heart')}${esc(reacts(a))}</span>` : ''}${sure === 'hint' ? '' : j.v === 'unsure' && !a.t?.length ? `<span class="chip">${i('question')}Unclear</span>` : ''}</div></div></div>`;
 }
 function fin(el, r) {
   const n = k => Object.values(r.res).filter(x => x === k).length,
@@ -622,7 +633,7 @@ function discover() {
       gap('', centre($('askForm')), x);
     };
   }
-  $('dSub').textContent = g.length ? 'Emptier bubbles need you most' : 'Choose what you want more of';
+  $('dSub').textContent = g.length ? 'Emptier means you follow fewer' : 'Choose what you want more of';
   $('dBtns').innerHTML =
     `<button class="round glass" data-a="topics" aria-label="Choose topics">${i('tag')}</button><button class="round glass" data-a="saved" aria-label="Saved to follow, ${saved}">${i(saved ? 'bookmark-simple-f' : 'bookmark-simple')}${saved ? `<i class="dot">${saved}</i>` : ''}</button>`;
   const most = Math.max(1, ...g.map(x => x.n)),
@@ -780,7 +791,7 @@ function tipCard(s) {
         (a.p === s.p ? -1 : 1),
     )
     .slice(0, 3);
-  return `<div class="face calm">${art(s)}<div class="low"><h2>${esc(s.n || s.h)}</h2><span class="at">${logo(s.p)}${esc(s.h)}</span><p>${esc(s.y)}</p>${s.eg ? '' : `<div class="chips"><span class="chip">${s.ok ? i('shield-check') + 'Official account' : i('sparkle') + 'AI idea, not checked'}</span>${s.z ? '<span class="chip">Tanzania</span>' : ''}</div>`}${near.length ? `<div class="like"><span class="stackav">${near.map(mark).join('')}</span><span>Like ${esc(nameOf(near[0]))}${near.length > 1 ? ` and ${near.length - 1} more` : ''}</span></div>` : ''}</div></div>`;
+  return `<div class="face calm">${art(s)}<div class="low"><h2>${esc(s.n || s.h)}</h2><span class="at">${logo(s.p)}${esc(s.h)}</span>${s.t?.find(t => taste.w[t] > 0) ? `<p class="because">${esc(`You want more ${s.t.find(t => taste.w[t] > 0)}`)}</p>` : ''}<p>${esc(s.y)}</p>${s.eg ? '' : `<div class="chips"><span class="chip">${s.ok ? i('shield-check') + 'Official account' : i('sparkle') + 'AI idea, not checked'}</span>${s.z ? '<span class="chip">Tanzania</span>' : ''}</div>`}${near.length ? `<div class="like"><span class="stackav">${near.map(mark).join('')}</span><span>Like ${esc(nameOf(near[0]))}${near.length > 1 ? ` and ${near.length - 1} more` : ''}</span></div>` : ''}</div></div>`;
 }
 // Up to three public accounts the person reacts to most in a topic. They make the AI's ideas much closer.
 const loved = t =>
@@ -950,7 +961,7 @@ function insights() {
       .map(([v, c]) => `<i style="--n:${v};background:${c}"></i>`)
       .join(
         '',
-      )}</div><p class="s"><b>${fmt(k.sure)} of ${fmt(k.all)}</b> confirmed</p><p class="q s">You ${fmt(k.you)} · Public records ${fmt(k.rec)} · AI ${fmt(k.ai)} · Guesses ${fmt(k.guess)} · Unclear ${fmt(k.none)}</p>`)(
+      )}</div><p class="s"><b>${fmt(k.sure)} of ${fmt(k.all)}</b> have a clear topic</p><p class="q s">You ${fmt(k.you)} · Public records ${fmt(k.rec)} · AI ${fmt(k.ai)} · Guesses ${fmt(k.guess)} · Unclear ${fmt(k.none)}</p>`)(
     knowledge(),
   )}${sortLeft() || recordsDue() ? `<button class="cta" data-a="sort">Sort ${fmt(sortLeft())}</button>` : ''}${Object.keys(PLATFORMS).some(acted) || demo ? '' : '<p class="q s">Import your Instagram likes and comments to see who you never react to.</p>'}</div></div>
   <div class="sec"><h2>Topics</h2><div class="box">${show
@@ -1218,7 +1229,7 @@ function profile() {
   ${store && !demo ? `<div class="box">${points.map(p => `<div class="item"><span class="av">${i('clock-counter-clockwise')}</span><span class="t"><b>${day(p.at)}</b><span class="q">${esc(tr(p.why))}, ${fmt(p.n)}</span></span><button class="round" data-a="askpoint" data-k="${esc(p.id)}" aria-label="Restore ${day(p.at)}">${i('arrow-counter-clockwise')}</button></div>`).join('')}<button class="sumrow" data-a="point" style="width:100%;min-height:54px;color:var(--tint);font-weight:500">${i('bookmark-simple')}Save a restore point</button></div>` : ''}
   <div class="tools"><button class="act" data-a="guide">${i('compass')}Set up</button><button class="act" data-a="remind" aria-pressed="${!!taste.rem}">${i('calendar-plus')}Reminder</button></div>
   <div class="tools"><button class="act" data-a="backup">${i('arrow-down')}Download</button><label class="act">${i('arrow-up')}Restore<input type="file" id="fBack" accept=".json"></label><button class="act" data-a="wipeask">${i('trash')}Delete</button></div>
-  <div class="two">${u ? `<button class="cta plain" data-a="signout">${i('sign-out')}Sign out</button>` : `<button class="cta" data-a="signin">Sign in</button>`}<a class="cta plain" href="classic.html">Earlier app</a></div>${u ? `<p class="q s" style="overflow-wrap:anywhere">${esc(u.mail)} · <a href="privacy.html">Privacy</a></p>` : ''}`,
+  <div class="two">${u ? `<button class="cta plain" data-a="signout">${i('sign-out')}Sign out</button>` : `<button class="cta" data-a="signin">Sign in</button>`}${u ? '<a class="cta plain" href="classic.html">Earlier app</a>' : ''}</div>${u ? `<p class="q s" style="overflow-wrap:anywhere">${esc(u.mail)} · <a href="${lang === 'en' ? 'privacy' : 'privacy-' + lang}.html">Privacy</a></p>` : ''}`,
     {
       closed: () => {
         S.prof = false;
@@ -1496,7 +1507,7 @@ const A = {
           if (a.d === 'keep') a.d = '';
         } else a.d = done ? 'queue' : '';
       },
-      done ? 'Back in your queue' : 'Back in review',
+      done ? 'Back in your queue. The platform itself has not changed.' : 'Back in review',
     );
   },
   visit: (k, el) => visit(near(el), k),
@@ -1504,7 +1515,7 @@ const A = {
     const id = near(el),
       a = acc.get(id);
     shut();
-    decide([id], 'done', `${nameOf(a)} unfollowed`);
+    decide([id], 'done', `${nameOf(a)} marked as unfollowed`);
   },
   didfollow: (k, el) => didFollow(near(el)),
   swap: (k, el) => {
@@ -1618,6 +1629,15 @@ const A = {
   lang: async k => {
     if (k === lang) return;
     await flush();
+    // Trying the samples is kept for this tab only, so changing the language does not start it again.
+    if (demo && !store)
+      try {
+        const rows = [...acc.values()];
+        sessionStorage.setItem(
+          'fc-sample',
+          JSON.stringify({rows, taste, sugs, eg: EXAMPLES.map(s => s.s || ''), tab: S.tab, pile: S.pile}),
+        );
+      } catch {}
     setLang(k);
   },
   topics: topicsSheet,
@@ -1801,8 +1821,21 @@ try {
   waiting = JSON.parse(localStorage.getItem('fc-visit'));
   if (waiting) setTimeout(askBack, 1500);
 } catch {}
+let kept = null;
+try {
+  kept = JSON.parse(sessionStorage.getItem('fc-sample'));
+  sessionStorage.removeItem('fc-sample');
+} catch {}
+if (kept?.rows) {
+  acc = new Map(kept.rows.map(a => [idOf(a.p, a.h), a]));
+  demoRows = new Set(acc.values());
+  taste = kept.taste;
+  sugs = kept.sugs;
+  kept.eg.forEach((s, n) => (EXAMPLES[n].s = s));
+  S.pile = kept.pile;
+}
 applyLook();
-tab('home');
+tab(kept?.tab || 'home');
 loadPicks().then(() => {
   if (S.tab === 'discover') discover();
 });

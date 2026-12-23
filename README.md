@@ -52,10 +52,13 @@ See who you follow on Instagram, TikTok, X and Threads, and keep the feed you wa
 ## Tests
 
 ```sh
-npm install --no-save @electric-sql/pglite
-node --test
-python3 tests/browser/priority1.py   # needs: pip install playwright && playwright install chromium
-npm install --no-save axe-core && python3 tests/browser/priority2.py
+npm install --no-save @electric-sql/pglite axe-core
+node --test tests/*.test.mjs
+pip install playwright && playwright install chromium webkit
+for t in know preview start totals mix taps full lang main review; do python3 tests/browser/$t.py; done
+ENGINE=webkit python3 tests/browser/main.py   # the same browser engine as iPhone
 ```
+
+`full.py` uses every control in the app and fails if one is never tried. GitHub runs all of these on each pull request. `priority1.py` and `priority2.py` cover the earlier app at `classic.html`.
 
 To check that backups can be opened, run **Test the newest backup** from the Actions tab. It restores into a throwaway database and prints row counts only.

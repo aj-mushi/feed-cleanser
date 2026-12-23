@@ -5,7 +5,7 @@ from kit import *
 AXE = open(ROOT + '/node_modules/axe-core/axe.min.js').read()
 OFFTOPIC = lambda n, p='ig', s='gossip': [row(f'{s}_{i}', p, t=['Gossip'], c=3, **pub) for i in range(n)]
 with sync_playwright() as p:
-    B = p.chromium.launch(); errs = []
+    B = getattr(p, os.environ.get('ENGINE', 'chromium')).launch(); errs = []
     def page(cloud=None, w=390, h=844, state=None, dark=False, url=None, clock=False, ctx=None, **k):
         c = ctx or B.new_context(viewport={'width': w, 'height': h}, device_scale_factor=2, service_workers='block', storage_state=state, has_touch=True, is_mobile=w < 700, color_scheme='dark' if dark else 'light', timezone_id='Africa/Dar_es_Salaam', **k); g = c.new_page()
         if clock: g.clock.install()

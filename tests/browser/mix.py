@@ -4,7 +4,7 @@ from kit import *
 DAY = 86400000; NOW = int(time.time() * 1000)
 key = lambda n: time.strftime('%Y-%m-%d', time.gmtime((NOW - n * DAY) / 1000 + 10800))
 with sync_playwright() as p:
-    B = p.chromium.launch(); errs = []; URL = serve(WEB)
+    B = getattr(p, os.environ.get('ENGINE', 'chromium')).launch(); errs = []; URL = serve(WEB)
     def page(cloud, dark=False, w=402, h=874):
         c = B.new_context(viewport={'width': w, 'height': h}, device_scale_factor=2, service_workers='block', has_touch=True, is_mobile=True, color_scheme='dark' if dark else 'light', timezone_id='Africa/Dar_es_Salaam'); g = c.new_page()
         g.on('pageerror', lambda e: errs.append(str(e))); g.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'websocket' not in m.text.lower() else None)
