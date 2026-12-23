@@ -3,7 +3,7 @@ import SwiftUI
 enum Decision { case queue, keep, protect, done, clear }
 
 /// Everything on screen comes from here: the invented sample, or the person's own list after signing in.
-/// Decisions stay on this screen for now. Nothing is written back to the saved list.
+/// After signing in, each change is saved to the same list the web app uses. The sample is never saved.
 @MainActor @Observable
 final class FeedStore {
     enum Phase: Equatable { case sample, loading, live, imported, failed(String) }
@@ -17,6 +17,13 @@ final class FeedStore {
     var platform: Platform? { didSet { refresh() } }
     @ObservationIgnored private var past: [Account] = []
     @ObservationIgnored private var place: [String: Int] = [:]
+    enum Saving { case saved, busy, waiting }
+    private(set) var saving = Saving.saved
+    /// How far the AI has read, while it is reading.
+    private(set) var reading: (done: Int, total: Int)?
+    @ObservationIgnored private var known: [String: Account] = [:], unsaved = Set<String>()
+    @ObservationIgnored private var saver: Task<Void, Never>?, reader: Task<String, Never>?
+    @ObservationIgnored let outbox: Outbox
     @ObservationIgnored let backend: Backend
     @ObservationIgnored private let sample: Sample
 
@@ -29,8 +36,8 @@ final class FeedStore {
         var groups: [(name: String, list: [Account])] = []
     }
 
-    init(_ sample: Sample = FeedStore.bundled(), backend: Backend? = nil) {
-        self.sample = sample; topics = sample.topics; weights = sample.weights; accounts = sample.accounts; self.backend = backend ?? Backend(); refresh()
+    init(_ sample: Sample = FeedStore.bundled(), backend: Backend? = nil, outbox: Outbox = .standard) {
+        self.outbox = outbox; self.sample = sample; topics = sample.topics; weights = sample.weights; accounts = sample.accounts; self.backend = backend ?? Backend(); refresh()
     }
     nonisolated static func bundled() -> Sample {
         guard let url = Bundle.main.url(forResource: "sample", withExtension: "json"), let data = try? Data(contentsOf: url),
@@ -49,16 +56,81 @@ final class FeedStore {
     func open() async {
         guard backend.login != nil, phase != .loading else { return }
         let before = phase; phase = .loading
-        do { adopt(try await backend.load()) }
+        do {
+            // Changes made while offline go first, so the list that comes back already has them.
+            let left = outbox.load(email); if !left.isEmpty { try await backend.save(left); outbox.keep(email, []) }
+            adopt(try await backend.load())
+        }
         catch BackendError.signedOut { show(sample); phase = .failed("You were signed out. Sign in again.") }
         catch { phase = before == .live ? .live : .failed("Your list could not be opened. Check your connection and try again.") }
     }
     func adopt(_ feed: RemoteFeed) {
-        weights = feed.weights; back = feed.back; accounts = feed.accounts; topics = sample.topics + feed.custom.filter { !sample.topics.contains($0) }
-        suggestions = feed.suggestions.filter { ($0.s ?? "").isEmpty }; past = []; phase = .live; refresh()
+        weights = feed.isNew ? sample.weights : feed.weights; back = feed.back; accounts = feed.accounts; topics = sample.topics + feed.custom.filter { !sample.topics.contains($0) }
+        suggestions = feed.suggestions.filter { ($0.s ?? "").isEmpty }; past = []; phase = .live; known = Dictionary(accounts.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }); unsaved = []; saving = .saved; refresh()
     }
-    func signOut() async { await backend.signOut(); show(sample); phase = .sample }
+    func signOut() async { reader?.cancel(); await flush(); saver?.cancel(); await backend.signOut(); known = [:]; unsaved = []; show(sample); phase = .sample }
     private func show(_ s: Sample) { accounts = s.accounts; weights = s.weights; topics = s.topics; back = false; past = []; platform = nil; suggestions = Self.examples; refresh() }
+
+    // MARK: Saving
+
+    private func edits() -> [RowEdit] { unsaved.compactMap { id in RowEdit(from: known[id], to: account(id)) } }
+    private func mark(_ ids: some Sequence<String>) {
+        guard isLive, backend.login != nil else { return }
+        unsaved.formUnion(ids); guard !unsaved.isEmpty else { return }
+        saving = .busy; outbox.keep(email, edits())
+        guard !sending else { return } // What is on its way finishes first, then the rest follows.
+        saver?.cancel(); saver = Task { try? await Task.sleep(for: .milliseconds(600)); if !Task.isCancelled { await flush() } }
+    }
+    /// Sends what changed. Whatever does not get through stays in the outbox and is tried again.
+    func flush() async {
+        guard isLive, !unsaved.isEmpty, !sending else { return }
+        sending = true; let ids = unsaved, now = Dictionary(uniqueKeysWithValues: ids.map { ($0, account($0)) }), list = edits(); unsaved = []
+        do { try await backend.save(list); for (id, a) in now { known[id] = a } }
+        catch { unsaved.formUnion(ids) }
+        sending = false; outbox.keep(email, edits())
+        if unsaved.isEmpty { saving = .saved } else {
+            let failed = !unsaved.isDisjoint(with: ids); saving = failed ? .waiting : .busy
+            saver = Task { try? await Task.sleep(for: .seconds(failed ? 8 : 0.4)); if !Task.isCancelled { await flush() } }
+        }
+    }
+    @ObservationIgnored private var sending = false
+
+    // MARK: Reading with the AI
+
+    var unread: [Account] { isLive ? accounts.filter { $0.f == 1 && ($0.c ?? 0) == 0 && $0.k != "person" && $0.decision != "done" } : [] }
+    func stopReading() { reader?.cancel() }
+    /// Reads every unread account, 25 at a time, saving as it goes. Returns what to tell the person.
+    func readAll() async -> String {
+        let list = unread; guard reading == nil, !list.isEmpty else { return "" }
+        reading = (0, list.count); defer { reading = nil }
+        let job = Task { () -> String in
+            for from in stride(from: 0, to: list.count, by: 25) {
+                let rows = Array(list[from ..< min(list.count, from + 25)])
+                do { learn(rows, try await backend.read(rows, topics: topics)); try Task.checkCancellation(); reading?.done = from + rows.count }
+                catch BackendError.limit { return "That is today’s AI allowance. What was read is saved." }
+                catch BackendError.busy { return "The free AI is busy. What was read is saved, so try again later." }
+                catch is CancellationError { return "Stopped. What was read is saved." }
+                catch { return Task.isCancelled ? "Stopped. What was read is saved." : "The AI could not be reached. What was read is saved." }
+            }
+            return "\(list.count.formatted()) read"
+        }
+        reader = job; return await job.value
+    }
+    /// Never overrides a topic or a person the owner set, or an official account.
+    private func learn(_ rows: [Account], _ said: [Backend.Said]) {
+        var ids: [String] = []
+        for o in said {
+            guard rows.indices.contains(o.i), let i = place[rows[o.i].id], accounts[i].s != "dir" else { continue }
+            var a = accounts[i]
+            if a.m != 1 && a.km != 1 { a.k = o.k == "person" ? "person" : "public" }
+            if a.m != 1 { a.t = a.k == "person" ? [] : Array((o.t ?? []).filter(topics.contains).prefix(3)); a.c = o.c.flatMap { (1...3).contains($0) ? $0 : nil } ?? 1 }
+            let open = a.k == "public"
+            if (o.known ?? 0) == 0 { a.g = open && ["f", "m", "o"].contains(o.g) ? o.g : ""; a.r = open && o.r?.wholeMatch(of: /[A-Z]{2}/) != nil ? o.r : "" }
+            a.y = open ? String((o.y ?? "").prefix(120)) : ""; if open && (a.n ?? "").isEmpty { a.n = String((o.n ?? "").prefix(80)) }
+            accounts[i] = a; ids.append(a.id)
+        }
+        refresh(); mark(ids)
+    }
 
     // MARK: Reading
 
@@ -96,13 +168,24 @@ final class FeedStore {
         v.tally = Tally(v.following, weights, back: back); view = v
     }
 
-    // MARK: Importing. Changes stay on this iPhone, in memory only.
+    // MARK: Importing. Signed in, it is saved. Otherwise it stays on this iPhone, in memory only.
 
     func plan(_ r: ListReader.Found, _ p: Platform, complete: Bool) -> ListReader.Change { ListReader.apply(r, to: isReal ? accounts : [], p, complete: complete).change }
+    /// Signed in, a restore point is saved first, and without one nothing is imported. Returns what went wrong.
+    func save(_ r: ListReader.Found, _ p: Platform, complete: Bool) async -> String? {
+        guard isLive, backend.login != nil else { bring(r, p, complete: complete); return nil }
+        do {
+            await flush(); try await backend.keepPoint("Before an import")
+            let w = weights, own = topics.filter { !sample.topics.contains($0) }
+            try await backend.change("me") { me in me["demo"] = false; if me["taste"] == nil { me["taste"] = ["w": w, "custom": own] } }
+        } catch { return "A restore point could not be saved, so nothing was imported. Check your connection." }
+        bring(r, p, complete: complete); return nil
+    }
     func bring(_ r: ListReader.Found, _ p: Platform, complete: Bool) {
-        accounts = ListReader.apply(r, to: isReal ? accounts : [], p, complete: complete).accounts
+        let before = Set(accounts.map(\.id)); accounts = ListReader.apply(r, to: isReal ? accounts : [], p, complete: complete).accounts
         if !isReal { phase = .imported; suggestions = [] }
         past = []; platform = nil; refresh()
+        if isLive { let all = before.union(accounts.map(\.id)); mark(all.filter { known[$0] != account($0) }) }
     }
 
     // MARK: Discovering
@@ -113,7 +196,16 @@ final class FeedStore {
         return topics.filter { (weights[$0] ?? 0) > 0 }.map { t in (name: t, count: l.count { $0.topics.contains(t) }) }.sorted { ($0.count, $0.name) < ($1.count, $1.name) }
     }
     var fansWhoFit: [Account] { accounts.filter { $0.b == 1 && $0.f != 1 && Rules.judge($0, weights).verdict == .fits } }
-    func dismiss(_ s: Suggestion) { suggestions.removeAll { $0.id == s.id } }
+    func dismiss(_ s: Suggestion) {
+        suggestions.removeAll { $0.id == s.id }
+        note { list in for i in list.indices where list[i]["p"] as? String == s.p && (list[i]["h"] as? String)?.lowercased() == s.h.lowercased() { list[i]["s"] = "no" } }
+    }
+    /// Saves a change to the suggestions, which live beside the topics.
+    private func note(_ edit: @escaping @MainActor (inout [[String: Any]]) -> Void) {
+        guard isLive, backend.login != nil else { return }
+        let last = noting; noting = Task { await last?.value; try? await backend.change("me") { me in var l = me["sugs"] as? [[String: Any]] ?? []; edit(&l); me["sugs"] = Array(l.suffix(120)) } }
+    }
+    @ObservationIgnored private(set) var noting: Task<Void, Never>?
 
     /// Asks the AI for accounts. Returns what to tell the person.
     func find(_ topic: String, _ p: Platform) async -> String {
@@ -123,6 +215,7 @@ final class FeedStore {
             let new = try await backend.suggest(topic, p, less: topics.filter { (weights[$0] ?? 0) < 0 }, old: old, topics: topics)
             var seen = Set(suggestions.map(\.id) + accounts.filter { $0.f == 1 }.map(\.id)), n = 0
             for var s in new { guard let h = ListReader.handle(s.h, p) else { continue }; s.p = p.rawValue; s.h = h; s.t = [topic]; s.s = nil; if seen.insert(s.id).inserted { suggestions.insert(s, at: 0); n += 1 } }
+            let fresh = suggestions.prefix(n).reversed().map { ["p": $0.p, "h": $0.h, "n": $0.n ?? $0.h, "y": $0.y ?? "", "t": $0.t ?? [], "u": "", "at": Backend.now] as [String: Any] }; if n > 0 { note { $0 += fresh } }
             return n > 0 ? "\(n) found. The AI can be wrong, so open each one before you follow." : "Nothing new for that. Try another topic or platform."
         } catch BackendError.limit { return "That is the AI’s limit for today. It starts again at \(Self.nextDay.formatted(date: .omitted, time: .shortened))." }
         catch BackendError.busy { return "The free AI is busy. Try again in a minute." }
@@ -148,15 +241,15 @@ final class FeedStore {
         }
     }
     /// A correction is the person's own, so it always counts as confirmed.
-    func correct(_ id: String, topics: [String]) { change(id) { $0.t = Array(topics.prefix(3)); $0.m = 1; $0.c = 3; $0.k = "public" } }
+    func correct(_ id: String, topics: [String]) { change(id) { $0.t = Array(topics.prefix(3)); $0.m = 1; $0.c = topics.isEmpty ? 1 : 3; $0.k = "public"; $0.s = nil } }
 
     private func change(_ id: String, _ edit: (inout Account) -> Void) {
         guard let i = place[id] else { return }
-        past.append(accounts[i]); edit(&accounts[i]); refresh()
+        past.append(accounts[i]); edit(&accounts[i]); refresh(); mark([id])
     }
     @discardableResult func undo() -> String? {
         guard let old = past.popLast(), let i = place[old.id] else { return nil }
-        accounts[i] = old; refresh(); return old.id
+        accounts[i] = old; refresh(); mark([old.id]); return old.id
     }
 
     #if DEBUG

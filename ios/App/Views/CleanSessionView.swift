@@ -116,19 +116,19 @@ struct CleanSessionView: View {
     private var done: some View {
         VStack(spacing: 18) {
             Image(systemName: "checkmark").font(.system(size: 52, weight: .bold)).foregroundStyle(.white).frame(width: 120, height: 120).background(Color(.signal), in: .circle).symbolEffect(.bounce, value: index)
-            Text("Done").font(.display(40))
+            Text("Done").font(.display(32))
             HStack(spacing: 22) {
                 total(.queue, "person.badge.minus", "queued"); total(.keep, "checkmark", "kept"); total(.protect, "checkmark.shield", "protected")
             }
-            Text(store.isReal ? "Not saved yet. Your list and your platforms have not changed." : "Nothing has changed on any platform yet.").font(.subheadline).foregroundStyle(Color(.quiet)).multilineTextAlignment(.center)
-            Button { dismiss() } label: { Text("Finish").font(.headline).padding(.horizontal, 18).padding(.vertical, 6) }
+            Text("Nothing has changed on any platform yet.").font(.footnote).foregroundStyle(Color(.quiet)).multilineTextAlignment(.center)
+            Button { dismiss() } label: { Text("Finish").font(.subheadline.weight(.semibold)).padding(.horizontal, 18).padding(.vertical, 6) }
                 .buttonStyle(.glassProminent).tint(Color(.signal)).foregroundStyle(.white).padding(.top, 6)
         }
         .foregroundStyle(Color(.ink)).frame(maxWidth: .infinity, maxHeight: .infinity).transition(.scale(scale: 0.9).combined(with: .opacity))
     }
     private func total(_ m: Move, _ symbol: String, _ word: String) -> some View {
         let n = log.filter { $0 == m }.count
-        return VStack(spacing: 4) { Image(systemName: symbol).font(.title3); Text(n, format: .number).font(.display(24, relativeTo: .title2)) }
+        return VStack(spacing: 4) { Image(systemName: symbol).font(.title3); Text(n, format: .number).font(.display(20, relativeTo: .title2)) }
             .accessibilityElement(children: .ignore).accessibilityLabel("\(n) \(word)")
     }
 }
@@ -159,15 +159,15 @@ struct AccountCard: View {
             ZStack(alignment: .bottomLeading) {
                 ring(style.rings, [272, 202, 132], w, .init(x: w / 2, y: h * 0.32))
                 ring(style.low, [300, 225, 150], w, .init(x: w * 0.8, y: h * 1.19))
-                Text(tight: account.initials, -6).font(.display(132)).position(x: w / 2, y: h * 0.32).accessibilityHidden(true)
+                Text(tight: account.initials, -6).font(.display(104)).position(x: w / 2, y: h * 0.32).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(tight: account.name, -0.7).font(.display(34)).lineLimit(2).minimumScaleFactor(0.6).accessibilityIdentifier("card-name")
+                    Text(tight: account.name, -0.7).font(.display(28)).lineLimit(2).minimumScaleFactor(0.6).accessibilityIdentifier("card-name")
                     HStack(spacing: 6) { Image(account.platform.logo).resizable().frame(width: 21, height: 21); 
                         // Only real accounts can be opened. The sample ones are invented.
                         if let link { Link(destination: link) { HStack(spacing: 5) { Text(account.h); Image(systemName: "arrow.up.right").font(.footnote.weight(.semibold)) } } } else { Text(account.h) }
-                    }.font(.body).lineLimit(1)
-                    Label(reason, systemImage: symbol).font(.headline).padding(.top, 9)
-                    Label(evidence.label, systemImage: evidence == .you ? "person.fill.checkmark" : "sparkles").font(.subheadline)
+                    }.font(.subheadline).lineLimit(1)
+                    Label(reason, systemImage: symbol).font(.subheadline.weight(.semibold)).padding(.top, 9)
+                    Label(evidence.label, systemImage: evidence == .you ? "person.fill.checkmark" : "sparkles").font(.footnote)
                 }
                 .labelStyle(TightLabel()).padding(.horizontal, 24).padding(.bottom, 116)
             }

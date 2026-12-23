@@ -31,8 +31,8 @@ final class BackendTests: XCTestCase {
     }
     private func login(_ seconds: Double) -> Login { Login(access: "old-access", refresh: "old-refresh", expires: .now + seconds, email: "sample@example.com", name: "Sample") }
 
-    @MainActor func testSignInThenReadOnlyLoading() async throws {
-        let (b, m) = make(); let store = FeedStore(backend: b); let proof = Backend.Proof(verifier: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
+    @MainActor func testSignInThenLoading() async throws {
+        let (b, m) = make(); let store = FeedStore(backend: b, outbox: Outbox(file: nil)); let proof = Backend.Proof(verifier: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
         XCTAssertEqual(proof.challenge, "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", "the worked example in RFC 7636")
         let page = Backend.signInPage(proof).absoluteString
         for part in ["provider=google", "redirect_to=feedcleanser://auth", "code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", "code_challenge_method=s256"] { XCTAssertTrue(page.removingPercentEncoding!.contains(part), page) }
@@ -44,13 +44,12 @@ final class BackendTests: XCTestCase {
         XCTAssertEqual(store.phase, .live); XCTAssertEqual([store.accounts.count, store.following.count], [4, 3], "a damaged row, an unknown platform and a repeat are skipped")
         XCTAssertEqual(store.offTopic.map(\.id), ["ig:two"], "an account that follows back is protected by the saved rule")
         XCTAssertTrue(store.topics.contains("Chess")); XCTAssertEqual(store.judge(store.account("ig:one")!).verdict, .fits); XCTAssertEqual(store.tally.score, 50); XCTAssertEqual(store.firstName, "Sample"); XCTAssertEqual(store.suggestions.map(\.h), ["saved.tip"])
-        // Deciding, undoing and correcting never contact the server.
-        let n = Stub.log.count; store.decide("ig:two", .queue); store.undo(); store.correct("ig:two", topics: ["AI"]); XCTAssertEqual(Stub.log.count, n)
+        // Opening the list writes nothing.
         await store.open(); XCTAssertTrue(Stub.log.filter { !$0.path.contains("/auth/") }.allSatisfy { $0.method == "GET" && $0.path == "/rest/v1/documents" && $0.query.contains("vault") && $0.auth == "Bearer new-access" })
         await store.signOut(); XCTAssertNil(m.kept); XCTAssertEqual(store.phase, .sample); XCTAssertEqual(store.accounts.count, 60)
     }
     @MainActor func testFindingAccounts() async {
-        let (b, _) = make(login(900)); let store = FeedStore(backend: b)
+        let (b, _) = make(login(900)); let store = FeedStore(backend: b, outbox: Outbox(file: nil))
         var answer = (200, #"{"data":[{"h":"@New.One","n":"New","y":"Good"},{"h":"one","n":"Followed"},{"h":"bad name"},{"h":"new.one"}]}"#)
         Stub.reply = { $0.url!.path().contains("functions") ? answer : (200, Self.docs) }
         let refused = await store.find("AI", .ig); XCTAssertEqual(refused, "Sign in to find real accounts."); XCTAssertTrue(Stub.log.isEmpty)
@@ -65,10 +64,10 @@ final class BackendTests: XCTestCase {
         XCTAssertEqual(Stub.log.map(\.path), ["/auth/v1/token", "/rest/v1/documents", "/rest/v1/documents"]); XCTAssertEqual(Stub.log[0].body, ["refresh_token": "old-refresh"]); XCTAssertEqual(m.kept?.refresh, "new-refresh")
     }
     @MainActor func testOfflineKeepsTheLoginAndARefusalEndsIt() async {
-        var (b, m) = make(login(-5)); Stub.reply = { _ in nil }; var store = FeedStore(backend: b); await store.open()
+        var (b, m) = make(login(-5)); Stub.reply = { _ in nil }; var store = FeedStore(backend: b, outbox: Outbox(file: nil)); await store.open()
         XCTAssertNotNil(m.kept); if case .failed = store.phase {} else { XCTFail("offline should say so") }
-        (b, m) = make(login(-5)); Stub.reply = { _ in (503, "") }; store = FeedStore(backend: b); await store.open(); XCTAssertNotNil(m.kept)
-        (b, m) = make(login(-5)); Stub.reply = { _ in (400, "{}") }; store = FeedStore(backend: b); await store.open(); XCTAssertNil(m.kept); XCTAssertEqual(store.accounts.count, 60)
+        (b, m) = make(login(-5)); Stub.reply = { _ in (503, "") }; store = FeedStore(backend: b, outbox: Outbox(file: nil)); await store.open(); XCTAssertNotNil(m.kept)
+        (b, m) = make(login(-5)); Stub.reply = { _ in (400, "{}") }; store = FeedStore(backend: b, outbox: Outbox(file: nil)); await store.open(); XCTAssertNil(m.kept); XCTAssertEqual(store.accounts.count, 60)
         do { try await b.finish(URL(string: "feedcleanser://auth?error=x&error_description=Denied")!, .init()); XCTFail() } catch BackendError.notAllowed(let w) { XCTAssertEqual(w, "Denied") } catch { XCTFail("\(error)") }
     }
     @MainActor func testARealSizedListStaysQuick() {

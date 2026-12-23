@@ -4,6 +4,7 @@ import SwiftUI
 struct FeedCleanserApp: App {
     @State private var store = FeedStore()
     @AppStorage("look") private var look = "auto"
+    @Environment(\.scenePhase) private var phase
     var body: some Scene {
         WindowGroup {
             RootView().environment(store)
@@ -13,6 +14,7 @@ struct FeedCleanserApp: App {
                     #endif
                     await store.open()
                 }
+                .onChange(of: phase) { _, p in if p == .background { Task { await store.flush() } } }
             .tint(.accentColor)
                 .preferredColorScheme(look == "dark" ? .dark : look == "light" ? .light : nil)
         }
