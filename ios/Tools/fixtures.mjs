@@ -42,5 +42,7 @@ const lists = [{fol: ['stay', 'back_again', 'fan_only', 'Brand.New', 'unfollower
   return {fol: l.fol || null, fans: l.fans || null, complete, plan, after: [...acc.values()].map(a => [a.p + ':' + a.h, a.f || 0, a.b || 0, a.d || '']).sort()};
 }));
 const files = {'ios/App/Resources/sample.json': {topics: core.TOPICS, weights: core.START, accounts: SAMPLE}, 'ios/Tests/parity.json': {weights: core.START, cases, tallies}, 'ios/Tests/imports.json': {texts, zips, start, lists}};
-let bad = 0; for (const [f, v] of Object.entries(files)) { const s = JSON.stringify(v) + '\n', u = new URL(f, root); if (process.argv[2] === '--check') { if (fs.readFileSync(u, 'utf8') !== s) { bad = 1; console.log(f + ' is out of date'); } } else fs.writeFileSync(u, s); }
+// ZIP bytes differ between versions of Node, so only what was read from them is compared.
+const plain = x => x.replace(/"b64":"[^"]*"/g, '');
+let bad = 0; for (const [f, v] of Object.entries(files)) { const s = JSON.stringify(v) + '\n', u = new URL(f, root); if (process.argv[2] === '--check') { if (plain(fs.readFileSync(u, 'utf8')) !== plain(s)) { bad = 1; console.log(f + ' is out of date'); } } else fs.writeFileSync(u, s); }
 console.log(cases.length + ' cases, ' + tallies.length + ' totals'); process.exit(bad);
