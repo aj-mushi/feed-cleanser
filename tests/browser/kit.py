@@ -9,6 +9,8 @@ def serve(folder):
         def log_message(s, *a): pass
         # The page's policy names the real database. The tests use a stand-in address, so it is swapped here and nowhere else.
         def do_GET(s):
+            # The offline copy asks for this file itself, so it gets the stand-in address too. No test can reach the real database.
+            if s.path.split('?')[0].endswith('/config.js'): b = b"window.FEED_CLEANSER={url:'https://demo.supabase.co',key:'k'}"; s.send_response(200); s.send_header('Content-Type', 'text/javascript'); s.send_header('Content-Length', str(len(b))); s.end_headers(); return s.wfile.write(b)
             if not s.path.split('?')[0].split('#')[0].endswith('/new/'): return super().do_GET()
             b = open(folder + '/new/index.html', encoding='utf8').read().replace('bwntobiodvymjtawudmu', 'demo').encode(); s.send_response(200); s.send_header('Content-Type', 'text/html; charset=utf-8'); s.send_header('Content-Length', str(len(b))); s.end_headers(); s.wfile.write(b)
         def end_headers(s): s.send_header('Cache-Control', 'no-store'); super().end_headers()
@@ -26,6 +28,7 @@ class Cloud:
         if m == 'OPTIONS': return r.fulfill(status=204, headers=CORS)
         if '/auth/v1/settings' in u: return out({'external': {'google': False}})
         if '/auth/v1/otp' in u: return out({})
+        if '/auth/v1/logout' in u: return r.fulfill(status=204, headers=CORS)
         if '/auth/v1/verify' in u: return out(SESSION)
         if '/rest/v1/documents' in u:
             key = u.split('path=eq.')[1].split('&')[0].replace('%2F', '/') if 'path=eq.' in u else None

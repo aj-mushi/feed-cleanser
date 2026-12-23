@@ -28,7 +28,7 @@ function shotCounts(text) {
   return {fans, fol};
 }
 async function readShots(files, p, onStep) {
-  const dir = new URL('vendor/ocr/', location.href).href;
+  const dir = new URL('vendor/ocr/', document.baseURI).href;
   if (!window.Tesseract) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = dir + 'tesseract.min.js'; s.onload = ok; s.onerror = () => no(Error('The screenshot reader could not load. Check your connection and try again.')); document.head.append(s); });
   onStep(0);
   const w = await Tesseract.createWorker('eng', 1, {workerPath: dir + 'worker.min.js', corePath: dir + 'tesseract-core-lstm.js', langPath: dir.replace(/\/$/, ''), workerBlobURL: false});
