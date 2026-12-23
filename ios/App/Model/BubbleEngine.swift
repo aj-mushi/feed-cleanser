@@ -96,7 +96,7 @@ final class BubbleEngine {
                 let dx = bubbles[j].at.x - bubbles[i].at.x, dy = bubbles[j].at.y - bubbles[i].at.y
                 let gap = max(0.01, (dx * dx + dy * dy).squareRoot()), need = bubbles[i].radius + bubbles[j].radius + 4
                 guard gap < need else { continue }
-                let push = (need - gap) * 0.5, ux = dx / gap, uy = dy / gap
+                let push = (need - gap) * 0.5 * firmness(i) * firmness(j), ux = dx / gap, uy = dy / gap
                 let a = mass(bubbles[j]) / (mass(bubbles[i]) + mass(bubbles[j])) * 2
                 bubbles[i].at.x -= ux * push * a; bubbles[i].at.y -= uy * push * a
                 bubbles[j].at.x += ux * push * (2 - a); bubbles[j].at.y += uy * push * (2 - a)
@@ -106,6 +106,12 @@ final class BubbleEngine {
             bubbles[i].at.x = min(max(bubbles[i].at.x, r - slip), area.width - r + slip)
             bubbles[i].at.y = min(max(bubbles[i].at.y, r), max(r, area.height - floor - 40))
         }
+    }
+    /// Far from the middle, the action glides past the others so it can always get home. Near it, it pushes them aside again.
+    private func firmness(_ i: Int) -> CGFloat {
+        let b = bubbles[i]
+        guard b.node.kind == .action, held?.id != b.id else { return 1 }
+        return min(1, max(0, (80 - hypot(b.at.x - home.x, b.at.y - home.y)) / 50))
     }
     private func mass(_ b: Bubble) -> CGFloat { held?.id == b.id ? 40 : b.node.kind == .action ? 30 : 1 }
 

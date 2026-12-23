@@ -102,7 +102,7 @@ struct BubbleField: View {
                 ZStack {
                     ForEach(engine.frame(at: time.date, nodes: nodes, in: geo.size, floor: floor, calm: calm)) { b in
                         BubbleView(node: b.node, radius: b.radius)
-                            .scaleEffect(b.scale).position(b.at)
+                            .scaleEffect(b.scale).position(b.at).zIndex(b.node.kind == .action ? 1 : 0)
                             .onTapGesture { tap(b.node) }
                             .gesture(DragGesture(minimumDistance: 8, coordinateSpace: .named("field")).onChanged { engine.grab(b.id, $0.location) }.onEnded { engine.drop(b.id, $0.velocity) }, isEnabled: !calm)
                             .accessibilityElement(children: .ignore).accessibilityLabel(label(b.node)).accessibilityAddTraits(.isButton)
