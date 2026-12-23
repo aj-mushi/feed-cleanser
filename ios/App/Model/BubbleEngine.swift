@@ -56,12 +56,12 @@ final class BubbleEngine {
         if first || calm { for _ in 0..<700 { step(1 / 60, drift: false) }; for i in bubbles.indices { bubbles[i].velocity = .zero } }
     }
 
-    private var home: CGPoint { CGPoint(x: area.width / 2, y: (area.height - floor) * 0.46) }
+    var home: CGPoint { CGPoint(x: area.width / 2, y: (area.height - floor) * 0.46) }
 
     /// Area follows the number of accounts, scaled so the bubbles fill the screen whether there are 60 or 6,000.
     private func sizes(_ list: [BubbleNode]) -> [String: CGFloat] {
         guard !list.isEmpty else { return [:] }
-        let room = area.width * (area.height - floor * 0.5) * 0.72, small: CGFloat = 35, big = min(86, area.width * 0.22)
+        let room = area.width * (area.height - floor * 0.5) * 0.68, small: CGFloat = 35, big = min(86, area.width * 0.22)
         func radius(_ n: BubbleNode, _ s: CGFloat) -> CGFloat { n.kind == .action ? 56 : min(big, max(small, s * CGFloat(n.weight.squareRoot()))) }
         var low: CGFloat = 0, high: CGFloat = 200
         for _ in 0..<30 { let s = (low + high) / 2; if list.reduce(0, { $0 + .pi * pow(radius($1, s), 2) }) > room { high = s } else { low = s } }
@@ -75,7 +75,7 @@ final class BubbleEngine {
         for i in bubbles.indices {
             var b = bubbles[i]
             if let held, held.id == b.id { b.at.x += (held.at.x - b.at.x) * 0.35; b.at.y += (held.at.y - b.at.y) * 0.35; bubbles[i] = b; continue }
-            let pull: CGFloat = b.node.kind == .action ? 5 : b.node.kind == .off ? 2.2 : 0.55
+            let pull: CGFloat = b.node.kind == .action ? 16 : b.node.kind == .off ? 2.2 : 0.55
             var ax = (home.x - b.at.x) * pull * 0.8, ay = (home.y - b.at.y) * pull
             if drift { ax += cos(clock * 0.55 + b.phase) * 9; ay += sin(clock * 0.45 + b.phase * 1.3) * 9 }
             let keep = CGFloat(pow(0.08, dt))
@@ -83,7 +83,7 @@ final class BubbleEngine {
             b.at.x += b.velocity.dx * dt; b.at.y += b.velocity.dy * dt
             bubbles[i] = b
         }
-        for _ in 0..<4 { settle() }
+        for _ in 0..<8 { settle() }
         for i in bubbles.indices {
             bubbles[i].velocity = CGVector(dx: ((bubbles[i].at.x - before[i].x) / dt).clamped(900), dy: ((bubbles[i].at.y - before[i].y) / dt).clamped(900))
         }
@@ -107,7 +107,7 @@ final class BubbleEngine {
             bubbles[i].at.y = min(max(bubbles[i].at.y, r), max(r, area.height - floor - 40))
         }
     }
-    private func mass(_ b: Bubble) -> CGFloat { held?.id == b.id ? 40 : b.node.kind == .action ? 6 : 1 }
+    private func mass(_ b: Bubble) -> CGFloat { held?.id == b.id ? 40 : b.node.kind == .action ? 30 : 1 }
 
     private func grow(_ dt: Double) {
         for i in bubbles.indices {

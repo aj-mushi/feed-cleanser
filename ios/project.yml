@@ -19,7 +19,7 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Feed Cleanser
-        UILaunchScreen: {}
+        UILaunchScreen: {UIColorName: Mist}
         UIAppFonts: [InterDisplay-Bold.ttf]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false

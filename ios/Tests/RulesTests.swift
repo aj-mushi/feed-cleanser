@@ -47,6 +47,10 @@ final class RulesTests: XCTestCase {
                 // The same bubbles in motion stay on screen and settle down again after a hard throw.
                 let live = BubbleEngine(); var t = Date.now
                 for k in 0..<600 { t += 1 / 60; if k == 60 { live.grab("1", .init(x: 20, y: 20)) }; if k == 80 { live.drop("1", .init(width: 4000, height: 4000)) }; _ = live.frame(at: t, nodes: nodes, in: size, floor: 83, calm: false) }
+                // However the bubbles are thrown about, Clean finds its way back to the middle.
+                live.grab("clean", .init(x: 10, y: 40)); for _ in 0..<60 { t += 1 / 60; _ = live.frame(at: t, nodes: nodes, in: size, floor: 83, calm: false) }
+                live.drop("clean", .init(width: -2000, height: 0)); for _ in 0..<420 { t += 1 / 60; _ = live.frame(at: t, nodes: nodes, in: size, floor: 83, calm: false) }
+                let c = live.bubbles.first { $0.id == "clean" }!; XCTAssertLessThan(hypot(c.at.x - live.home.x, c.at.y - live.home.y), 60, "\(size)")
                 for x in live.bubbles { XCTAssertTrue((0...size.width).contains(x.at.x) && (0...size.height).contains(x.at.y)); XCTAssertLessThan(hypot(x.velocity.dx, x.velocity.dy), 60); XCTAssertEqual(x.scale, 1, accuracy: 0.02) }
             }
         }
