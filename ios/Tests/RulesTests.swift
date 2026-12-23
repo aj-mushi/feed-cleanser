@@ -40,7 +40,7 @@ final class RulesTests: XCTestCase {
         for accounts in [60.0, 6000] {
             for size in [CGSize(width: 393, height: 640), CGSize(width: 375, height: 520), CGSize(width: 440, height: 740)] {
                 let counts = [8.0, 7, 6, 5, 5, 4, 4, 4, 3, 3, 3, 3, 3].map { $0 * accounts / 60 }
-                let nodes = [BubbleNode(id: "clean", title: "Clean", kind: .action, weight: 0)] + counts.enumerated().map { BubbleNode(id: "\($0)", title: "", count: Int($1), kind: $0 < 3 ? .off : .fits, weight: $1) }
+                let nodes = [BubbleNode(id: "clean", title: "Clean", count: nil, kind: .action, weight: 0)] + counts.enumerated().map { BubbleNode(id: "\($0)", title: "", count: Int($1), kind: $0 < 3 ? .off : .fits, weight: $1) }
                 let e = BubbleEngine(), b = e.frame(at: .now, nodes: nodes, in: size, floor: 83, calm: true)
                 XCTAssertEqual(b.count, 14)
                 for i in b.indices { XCTAssertLessThanOrEqual(b[i].at.y, size.height - 83); for j in b.indices where j > i { XCTAssertGreaterThan(hypot(b[i].at.x - b[j].at.x, b[i].at.y - b[j].at.y) - b[i].radius - b[j].radius, -7, "\(size) \(i) \(j)") } }
