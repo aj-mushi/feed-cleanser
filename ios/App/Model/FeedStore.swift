@@ -124,10 +124,12 @@ final class FeedStore {
             var seen = Set(suggestions.map(\.id) + accounts.filter { $0.f == 1 }.map(\.id)), n = 0
             for var s in new { guard let h = ListReader.handle(s.h, p) else { continue }; s.p = p.rawValue; s.h = h; s.t = [topic]; s.s = nil; if seen.insert(s.id).inserted { suggestions.insert(s, at: 0); n += 1 } }
             return n > 0 ? "\(n) found. The AI can be wrong, so open each one before you follow." : "Nothing new for that. Try another topic or platform."
-        } catch BackendError.limit { return "That is the AI’s limit for today. It starts again at 03:00." }
+        } catch BackendError.limit { return "That is the AI’s limit for today. It starts again at \(Self.nextDay.formatted(date: .omitted, time: .shortened))." }
         catch BackendError.busy { return "The free AI is busy. Try again in a minute." }
         catch { return "The AI could not be reached. Try again." }
     }
+    /// The AI allowance starts again at midnight UTC.
+    private static var nextDay: Date { var c = Calendar(identifier: .gregorian); c.timeZone = .gmt; return c.startOfDay(for: .now.addingTimeInterval(86_400)) }
     /// Invented, like the sample accounts.
     nonisolated static let examples: [Suggestion] = [("AI", "ig", "tiny.model.lab", "Tiny Model Lab", "Small language models, shown step by step"), ("AI", "x", "prompt_ledger", "Prompt Ledger", "What worked, what failed, and why"), ("Technology", "tt", "fix.it.farida", "Fix It Farida", "Phone and laptop repairs in Swahili"), ("Technology", "ig", "cable.cupboard", "Cable Cupboard", "Old hardware, explained"), ("Books", "th", "ferry.reads", "Ferry Reads", "Short novels for short trips"), ("Data & analytics", "x", "honest_axis", "Honest Axis", "Charts redrawn without the tricks"), ("Football", "tt", "tanga.touchline", "Tanga Touchline", "Local match days, pitch side")]
         .map { Suggestion(p: $0.1, h: $0.2, n: $0.3, y: $0.4, t: [$0.0]) }

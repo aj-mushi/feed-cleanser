@@ -77,9 +77,9 @@ struct ImportView: View {
             .onDelete { names.remove(atOffsets: $0) }
         } header: { Text("Check the usernames") } footer: { Text("Text reading makes mistakes. Tap one to fix it, or swipe to remove it.") }
     }
-    private func review(_ r: ListReader.Found) -> some View {
+    @ViewBuilder private func review(_ r: ListReader.Found) -> some View {
         let complete = whole && !fromShots, c = store.plan(r, platform, complete: complete)
-        return Section {
+        Section {
             if r.hasFol { line("New", "plus.circle.fill", c.added, Color(.good)); line("Already here", "equal.circle.fill", c.same, Color(.quiet)) }
             if c.left > 0 { line("No longer in the list", "minus.circle.fill", c.left, Color(.warn)) }
             if c.confirmed > 0 { line("Unfollows confirmed", "checkmark.circle.fill", c.confirmed, Color(.good)) }
@@ -87,9 +87,11 @@ struct ImportView: View {
             if r.hasFans { line("Followers", "person.2.circle.fill", r.fans.count, .accentColor) }
             if r.skipped > 0 { line("Rows skipped", "questionmark.circle.fill", r.skipped, Color(.quiet)) }
             if !fromShots && r.hasFol { Toggle("This is my whole list", isOn: $whole) }
+        } header: { Text("What will change") }
+        Section {
             Button { store.bring(r, platform, complete: complete); clear(); finished() } label: { Text("Import").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6) }
                 .buttonStyle(.glassProminent).tint(Color(.signal)).foregroundStyle(.white).listRowBackground(Color.clear).listRowInsets(.init())
-        } header: { Text("What will change") } footer: { Text(store.phase == .sample ? "This replaces the sample accounts. It stays on this iPhone and is not saved yet." : "This version does not save. Your saved list stays as it is.") }
+        } footer: { Text(store.phase == .sample ? "This replaces the sample accounts. It stays on this iPhone and is not saved yet." : "This version does not save. Your saved list stays as it is.") }
     }
     private func line(_ name: String, _ symbol: String, _ n: Int, _ c: Color) -> some View {
         HStack { Image(systemName: symbol).foregroundStyle(c); Text(name); Spacer(); Text(n, format: .number).font(.display(20, relativeTo: .title3)) }.accessibilityElement(children: .combine)

@@ -42,6 +42,12 @@ final class Journey: XCTestCase {
         app.tabBars.buttons["Import"].tap(); XCTAssertTrue(app.staticTexts["What will change"].waitForExistence(timeout: 5) || app.staticTexts["WHAT WILL CHANGE"].exists); sleep(1); shot("20-import-review")
         app.buttons["TikTok"].tap(); sleep(1); shot("21-import"); app.buttons["X"].tap(); sleep(1); XCTAssertFalse(app.buttons["File"].isEnabled)
     }
+    func test8NewScreensInDarkAndLargeText() {
+        for (name, args) in [("22-dark", ["-look", "dark"]), ("24-large", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])] {
+            let app = start(["-sampleImport"] + args); XCTAssertTrue(app.tabBars.buttons["Discover"].waitForExistence(timeout: 20)); app.tabBars.buttons["Discover"].tap(); sleep(2); shot(name + "-discover")
+            app.tabBars.buttons["Import"].tap(); sleep(2); shot(name + "-import"); app.terminate()
+        }
+    }
     func test3Dark() {
         let app = start(["-look", "dark"]); let clean = bubble(app, "clean"); XCTAssertTrue(clean.waitForExistence(timeout: 20)); sleep(2); shot("11-home-dark"); clean.tap()
         XCTAssertTrue(app.buttons["action-Queue"].waitForExistence(timeout: 5)); sleep(1); shot("12-clean-dark")
