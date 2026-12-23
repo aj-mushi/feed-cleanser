@@ -16,20 +16,20 @@ struct ProfileView: View {
                 Section {
                     if store.backend.login == nil && !store.isLive {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("Open your own list").font(.headline)
-                            Text("Use the same Google account as the web app.").font(.subheadline).foregroundStyle(Color(.quiet))
+                            Text("Open your own list").font(.subheadline.weight(.semibold))
+                            Text("Use the same Google account as the web app.").font(.footnote).foregroundStyle(Color(.quiet))
                         }
                         Button { Task { await signIn() } } label: { Label("Continue with Google", systemImage: "person.crop.circle.badge.checkmark").fontWeight(.semibold) }.disabled(busy)
                     } else {
                         LabeledContent { if store.phase == .loading { ProgressView() } } label: {
-                            Label { VStack(alignment: .leading) { Text(store.firstName.isEmpty ? "Signed in" : store.firstName).font(.headline); Text(store.email).font(.subheadline).foregroundStyle(Color(.quiet)) } } icon: { Image(systemName: "person.crop.circle.fill").font(.title) }
+                            Label { VStack(alignment: .leading) { Text(store.firstName.isEmpty ? "Signed in" : store.firstName).font(.subheadline.weight(.semibold)); Text(store.email).font(.footnote).foregroundStyle(Color(.quiet)) } } icon: { Image(systemName: "person.crop.circle.fill").font(.title) }
                         }
                         Button("Refresh", systemImage: "arrow.clockwise") { Task { await store.open() } }.disabled(store.phase == .loading)
                         Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { Task { await store.signOut() } }
                     }
-                    if let text = problem ?? failure { Label(text, systemImage: "exclamationmark.triangle").font(.subheadline) }
+                    if let text = problem ?? failure { Label(text, systemImage: "exclamationmark.triangle").font(.footnote) }
                 } footer: {
-                    Text(store.isLive ? "This version only reads your list. What you decide here is not saved yet." : store.phase == .imported ? "Your imported list is on this iPhone only, until you close the app." : "You are looking at invented sample accounts. This version only reads your list and never changes it.")
+                    Text(store.isLive ? (store.saving == .saved ? "\(store.accounts.count.formatted()) accounts, saved to your account." : store.saving == .busy ? "Saving" : "Offline. Your changes are kept on this iPhone and saved later.") : store.phase == .imported ? "Your imported list is on this iPhone only, until you close the app. Sign in to save lists." : "You are looking at invented sample accounts. They are never saved.")
                 }
                 Section { Picker("Appearance", selection: $look) { Text("Automatic").tag("auto"); Text("Light").tag("light"); Text("Dark").tag("dark") } }
             }

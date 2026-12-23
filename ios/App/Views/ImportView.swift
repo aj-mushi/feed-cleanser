@@ -32,7 +32,7 @@ struct ImportView: View {
                 if fromShots { checking }
                 if let result { review(result) } else { Section("How to get your list") { ForEach(Array(platform.steps.enumerated()), id: \.offset) { i, s in Label { Text(s) } icon: { Image(systemName: "\(i + 1).circle") } } }.listRowBackground(Color(.card)) }
             }
-            .scrollContentBackground(.hidden).background(Color(.mist).ignoresSafeArea()).navigationTitle("Import")
+            .scrollContentBackground(.hidden).background(Color(.mist).ignoresSafeArea()).navigationTitle("Import").toolbarTitleDisplayMode(.inlineLarge)
         }
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.zip, .json, .html, .commaSeparatedText, .plainText], allowsMultipleSelection: true) { r in
             switch r { case .success(let urls): Task { await read(urls) }; case .failure: problem = "That file could not be opened." }
@@ -59,7 +59,7 @@ struct ImportView: View {
         .foregroundStyle(Color(.ink)).dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
     private func tile(_ name: String, _ symbol: String) -> some View {
-        VStack(spacing: 10) { Image(systemName: symbol).font(.system(size: 30)).foregroundStyle(.tint).frame(height: 36); Text(name).font(.headline).foregroundStyle(Color(.ink)).lineLimit(1).minimumScaleFactor(0.6) }
+        VStack(spacing: 10) { Image(systemName: symbol).font(.system(size: 30)).foregroundStyle(.tint).frame(height: 36); Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(Color(.ink)).lineLimit(1).minimumScaleFactor(0.6) }
             .padding(.horizontal, 10).frame(maxWidth: .infinity).padding(.vertical, 24).background(Color(.card), in: .rect(cornerRadius: 28, style: .continuous)).contentShape(.rect)
     }
 
@@ -89,12 +89,12 @@ struct ImportView: View {
             if !fromShots && r.hasFol { Toggle("This is my whole list", isOn: $whole) }
         } header: { Text("What will change") }.listRowBackground(Color(.card))
         Section {
-            Button { store.bring(r, platform, complete: complete); clear(); finished() } label: { Text("Import").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6) }
-                .buttonStyle(.glassProminent).tint(Color(.signal)).foregroundStyle(.white).listRowBackground(Color.clear).listRowInsets(.init())
-        } footer: { Text(store.phase == .sample ? "This replaces the sample accounts. It stays on this iPhone and is not saved yet." : "This version does not save. Your saved list stays as it is.") }
+            Button { Task { busy = true; let p = platform, trouble = await store.save(r, p, complete: complete); busy = false; if let trouble { problem = trouble } else { clear(); finished() } } } label: { Text("Import").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 6) }
+                .buttonStyle(.glassProminent).tint(Color(.signal)).foregroundStyle(.white).disabled(busy).listRowBackground(Color.clear).listRowInsets(.init())
+        } footer: { Text(store.phase == .sample ? "This replaces the sample accounts. Sign in first if you want it saved." : store.isLive ? "A restore point is saved first." : "This list is on this iPhone only.") }
     }
     private func line(_ name: String, _ symbol: String, _ n: Int, _ c: Color) -> some View {
-        HStack { Image(systemName: symbol).foregroundStyle(c); Text(name); Spacer(); Text(n, format: .number).font(.display(20, relativeTo: .title3)) }.accessibilityElement(children: .combine)
+        HStack { Image(systemName: symbol).foregroundStyle(c); Text(name); Spacer(); Text(n, format: .number).font(.display(17, relativeTo: .title3)) }.accessibilityElement(children: .combine)
     }
 
     private func clear() { found = nil; names = []; fromShots = false; problem = nil; photos = []; whole = true }

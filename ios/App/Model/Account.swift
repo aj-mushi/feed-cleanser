@@ -15,7 +15,7 @@ enum Platform: String, CaseIterable, Identifiable {
 /// One followed account. The short names match the documents the web app saves.
 struct Account: Codable, Identifiable, Equatable {
     var p: String, h: String
-    var n: String?, y: String?, k: String?, d: String?, s: String?
+    var n: String?, y: String?, k: String?, d: String?, s: String?, g: String?, r: String?
     var f: Int?, b: Int?, c: Int?, pr: Int?, m: Int?, km: Int?
     var t: [String]?
 

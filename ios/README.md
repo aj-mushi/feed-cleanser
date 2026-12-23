@@ -1,6 +1,6 @@
 # Feed Cleanser for iPhone
 
-SwiftUI, iOS 26.1 or later, built with Xcode 27. It opens with sample accounts. Signing in with Google opens your own list **read only**: nothing is written back.
+SwiftUI, iOS 26.1 or later, built with Xcode 27. It opens with sample accounts. Signing in with Google opens your own list, the same one the web app uses. Each change is saved as the fields that differ, and only if nobody else changed that block in between. An import saves a restore point first.
 
 Sign-in needs `feedcleanser://auth` in Supabase, under Authentication, URL Configuration, Redirect URLs.
 

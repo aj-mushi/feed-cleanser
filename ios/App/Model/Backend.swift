@@ -2,13 +2,13 @@ import CryptoKit
 import Foundation
 
 /// What the app reads from the person's saved list.
-struct RemoteFeed: Equatable { var accounts: [Account]; var weights: [String: Int]; var custom: [String]; var back: Bool; var suggestions: [Suggestion] = [] }
+struct RemoteFeed: Equatable { var accounts: [Account]; var weights: [String: Int]; var custom: [String]; var back: Bool; var suggestions: [Suggestion] = []; var isNew = false }
 
 struct Login: Codable, Equatable { var access, refresh: String; var expires: Date; var email, name: String }
 
 enum BackendError: Error { case signedOut, offline, limit, busy, notAllowed(String) }
 
-/// The same login and saved list as the web app. This version can only read the list: there is no code here that writes to it.
+/// The same login and saved list as the web app. Saving is in Saving.swift.
 @MainActor
 final class Backend {
     // Both values are public. The web app ships the same two in web/config.js.
@@ -60,29 +60,46 @@ final class Backend {
     // MARK: Reading the saved list
 
     func load() async throws -> RemoteFeed {
-        guard let first = login else { throw BackendError.signedOut }
-        if first.expires < .now + 60 { try await token("refresh_token", ["refresh_token": first.refresh]) }
-        guard let login else { throw BackendError.signedOut }
         // Restore points are left out. The database itself only ever returns the signed-in person's own rows.
-        var r = request("rest/v1/documents", [.init(name: "select", value: "path,body"), .init(name: "path", value: "not.like.vault*")])
-        r.setValue("Bearer " + login.access, forHTTPHeaderField: "Authorization")
-        let (data, status) = try await send(r)
+        let (data, status) = try await documents("GET", [("select", "path,body"), ("path", "not.like.vault*")])
         if status == 401 { throw BackendError.signedOut }
         guard status == 200 else { throw BackendError.offline }
         return try Self.read(data)
     }
 
-    /// Asks the web app's own AI server for accounts. It uses the same daily allowance and stores nothing in the list.
+    /// The login to use now, renewed first when it is about to run out.
+    private func access() async throws -> String {
+        if let l = login, l.expires < .now + 60 { try await token("refresh_token", ["refresh_token": l.refresh]) }
+        guard let login else { throw BackendError.signedOut }
+        return login.access
+    }
+    /// The person's own number, from the middle part of the login token.
+    var userID: String {
+        let part = (login?.access ?? "").split(separator: ".").dropFirst().first.map(String.init) ?? "", plain = part.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        guard let d = Data(base64Encoded: plain + String(repeating: "=", count: (4 - plain.count % 4) % 4)), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return "" }
+        return o["sub"] as? String ?? ""
+    }
+    func documents(_ method: String, _ query: [(String, String)], _ body: [String: Any]? = nil, prefer: String? = nil) async throws -> (Data, Int) {
+        let access = try await access()
+        var r = request("rest/v1/documents", query.map { .init(name: $0.0, value: $0.1) }); r.httpMethod = method; r.setValue("Bearer " + access, forHTTPHeaderField: "Authorization")
+        if let prefer { r.setValue(prefer, forHTTPHeaderField: "Prefer") }
+        if let body { r.setValue("application/json", forHTTPHeaderField: "Content-Type"); r.httpBody = try JSONSerialization.data(withJSONObject: body) }
+        return try await send(r)
+    }
+    func ai(_ body: Data) async throws -> (Data, Int) {
+        let access = try await access()
+        var r = request("functions/v1/ai", []); r.httpMethod = "POST"; r.timeoutInterval = 60; r.httpBody = body
+        r.setValue("Bearer " + access, forHTTPHeaderField: "Authorization"); r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        return try await send(r)
+    }
+
+    /// Asks the web app's own AI server for accounts. It uses the same daily allowance.
     func suggest(_ topic: String, _ p: Platform, less: [String], old: [String], topics: [String]) async throws -> [Suggestion] {
         struct Ask: Encodable { struct Args: Encodable { var p, t, x: String; var less, old, topics: [String] }; var task = "suggest"; var args: Args }
         struct Item: Decodable { var h: String; var n, y: String? }
         struct Reply: Decodable { var data: [Item]?; var error: String? }
-        if let l = login, l.expires < .now + 60 { try await token("refresh_token", ["refresh_token": l.refresh]) }
-        guard let login else { throw BackendError.signedOut }
-        var r = request("functions/v1/ai", []); r.httpMethod = "POST"; r.timeoutInterval = 60
-        r.setValue("Bearer " + login.access, forHTTPHeaderField: "Authorization"); r.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        r.httpBody = try JSONEncoder().encode(Ask(args: .init(p: p.rawValue, t: topic, x: "", less: less, old: old, topics: topics)))
-        let (data, status) = try await send(r), reply = try? JSONDecoder().decode(Reply.self, from: data)
+        let body = try JSONEncoder().encode(Ask(args: .init(p: p.rawValue, t: topic, x: "", less: less, old: old, topics: topics)))
+        let (data, status) = try await ai(body), reply = try? JSONDecoder().decode(Reply.self, from: data)
         guard status == 200, let items = reply?.data else { throw switch reply?.error { case "daily_limit": BackendError.limit; case "busy": BackendError.busy; default: BackendError.offline } }
         return items.map { Suggestion(p: p.rawValue, h: $0.h, n: $0.n.map { String($0.prefix(80)) }, y: $0.y.map { String($0.prefix(160)) }) }
     }
@@ -94,16 +111,19 @@ final class Backend {
         struct Taste: Decodable { var w: [String: Lossy<Int>]?; var custom: [Lossy<String>]?; var rules: Rules? }
         struct Body: Decodable { var rows: [Lossy<Account>]?; var taste: Taste?; var sugs: [Lossy<Suggestion>]? }
         struct Doc: Decodable { var path: String; var body: Body }
-        var out = RemoteFeed(accounts: [], weights: [:], custom: [], back: false), seen = Set<String>()
+        var out = RemoteFeed(accounts: [], weights: [:], custom: [], back: false, isNew: true), seen = Set<String>()
         for d in try JSONDecoder().decode([Lossy<Doc>].self, from: data).compactMap(\.value) {
-            if d.path == "me" { out.weights = d.body.taste?.w?.compactMapValues(\.value) ?? [:]; out.custom = d.body.taste?.custom?.compactMap(\.value) ?? []; out.back = d.body.taste?.rules?.back ?? false; out.suggestions = d.body.sugs?.compactMap(\.value).filter { Platform(rawValue: $0.p) != nil } ?? [] }
+            if d.path == "me" { out.isNew = false; out.weights = d.body.taste?.w?.compactMapValues(\.value) ?? [:]; out.custom = d.body.taste?.custom?.compactMap(\.value) ?? []; out.back = d.body.taste?.rules?.back ?? false; out.suggestions = d.body.sugs?.compactMap(\.value).filter { Platform(rawValue: $0.p) != nil } ?? [] }
             else if d.path.hasPrefix("a") { for a in d.body.rows?.compactMap(\.value) ?? [] where Platform(rawValue: a.p) != nil && !a.h.isEmpty && seen.insert(a.id).inserted { out.accounts.append(a) } }
         }
         return out
     }
 
     private func request(_ path: String, _ query: [URLQueryItem]) -> URLRequest {
-        var r = URLRequest(url: query.isEmpty ? Self.url.appending(path: path) : Self.url.appending(path: path).appending(queryItems: query), timeoutInterval: 25); r.setValue(Self.key, forHTTPHeaderField: "apikey"); return r
+        var c = URLComponents(url: Self.url.appending(path: path), resolvingAgainstBaseURL: false)!
+        // A plus sign in a query means a space to the server, and saved times contain one.
+        if !query.isEmpty { c.queryItems = query; c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B") }
+        var r = URLRequest(url: c.url!, timeoutInterval: 25); r.setValue(Self.key, forHTTPHeaderField: "apikey"); return r
     }
     private func send(_ r: URLRequest) async throws -> (Data, Int) {
         do { let (d, x) = try await session.data(for: r); return (d, (x as? HTTPURLResponse)?.statusCode ?? 0) } catch { throw BackendError.offline }
