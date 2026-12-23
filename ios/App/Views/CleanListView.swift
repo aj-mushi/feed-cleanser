@@ -60,7 +60,7 @@ struct InsightsView: View {
                     ZStack {
                         Circle().stroke(Color(.soft), lineWidth: 20)
                         Circle().trim(from: 0, to: Double(t.score ?? 0) / 100).stroke(Color(.signal), style: .init(lineWidth: 20, lineCap: .round)).rotationEffect(.degrees(-90))
-                        VStack(spacing: 2) { Text(t.enough ? "\(t.score ?? 0)%" : "–").font(.display(52)).tracking(-1.5); Text("fits you").font(.subheadline).foregroundStyle(Color(.quiet)) }
+                        VStack(spacing: 2) { Text(tight: t.enough ? "\(t.score ?? 0)%" : "–", -1.5).font(.display(52)); Text("fits you").font(.subheadline).foregroundStyle(Color(.quiet)) }
                     }
                     .frame(width: 200, height: 200).padding(.top, 16).accessibilityElement(children: .combine)
                     VStack(spacing: 18) {

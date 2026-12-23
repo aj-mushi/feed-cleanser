@@ -159,9 +159,9 @@ struct AccountCard: View {
             ZStack(alignment: .bottomLeading) {
                 ring(style.rings, [272, 202, 132], w, .init(x: w / 2, y: h * 0.32))
                 ring(style.low, [300, 225, 150], w, .init(x: w * 0.8, y: h * 1.19))
-                Text(account.initials).font(.display(132)).tracking(-6).position(x: w / 2, y: h * 0.32).accessibilityHidden(true)
+                Text(tight: account.initials, -6).font(.display(132)).position(x: w / 2, y: h * 0.32).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(account.name).font(.display(34)).tracking(-0.7).lineLimit(2).minimumScaleFactor(0.6).accessibilityIdentifier("card-name")
+                    Text(tight: account.name, -0.7).font(.display(34)).lineLimit(2).minimumScaleFactor(0.6).accessibilityIdentifier("card-name")
                     HStack(spacing: 6) { Image(account.platform.logo).resizable().frame(width: 21, height: 21); Text(account.h) }.font(.body).lineLimit(1)
                     Label(reason, systemImage: symbol).font(.headline).padding(.top, 9)
                     Label(evidence.label, systemImage: evidence == .you ? "person.fill.checkmark" : "sparkles").font(.subheadline)

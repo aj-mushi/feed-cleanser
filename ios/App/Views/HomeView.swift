@@ -28,11 +28,11 @@ struct HomeView: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 0) {
                 if let topic {
-                    Text(BubbleField.short(topic)).font(.display(44)).tracking(-1.2).minimumScaleFactor(0.6).lineLimit(1).frame(height: 62)
+                    Text(tight: BubbleField.short(topic), -1.2).font(.display(44)).minimumScaleFactor(0.6).lineLimit(1).frame(height: 62)
                     Text("\(store.members(of: topic).count) in your feed").font(.headline).fontWeight(.medium).foregroundStyle(Color(.quiet))
                 } else {
                     let t = store.tally
-                    Text(t.enough ? "\(t.score ?? 0)%" : "–").font(.display(64)).tracking(-2.4).contentTransition(.numericText()).frame(height: 62)
+                    Text(tight: t.enough ? "\(t.score ?? 0)%" : "–", -2.4).font(.display(64)).contentTransition(.numericText()).frame(height: 62)
                         .accessibilityIdentifier("score")
                     Text(t.enough ? "of your feed fits you" : "Not enough read yet").font(.headline).fontWeight(.medium).foregroundStyle(Color(.quiet))
                 }

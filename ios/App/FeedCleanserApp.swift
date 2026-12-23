@@ -34,6 +34,15 @@ extension Font {
     static func display(_ size: CGFloat, relativeTo style: Font.TextStyle = .largeTitle) -> Font { .custom("InterDisplay-Bold", size: size, relativeTo: style) }
 }
 
+extension Text {
+    /// Tightens the space between letters, but not after the last one: iOS would cut that letter's edge off.
+    init(tight s: String, _ by: CGFloat) {
+        var a = AttributedString(s)
+        if let last = a.characters.indices.last { a[a.startIndex..<last].kern = by }
+        self.init(a)
+    }
+}
+
 /// A round Liquid Glass button for the top corners.
 struct RoundGlassButton: View {
     var label: String, symbol: String, action: () -> Void

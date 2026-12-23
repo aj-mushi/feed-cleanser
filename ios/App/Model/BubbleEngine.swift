@@ -61,7 +61,7 @@ final class BubbleEngine {
     /// Area follows the number of accounts, scaled so the bubbles fill the screen whether there are 60 or 6,000.
     private func sizes(_ list: [BubbleNode]) -> [String: CGFloat] {
         guard !list.isEmpty else { return [:] }
-        let room = area.width * (area.height - floor * 0.35) * 0.74, small: CGFloat = 35, big = min(86, area.width * 0.22)
+        let room = area.width * (area.height - floor * 0.5) * 0.72, small: CGFloat = 35, big = min(86, area.width * 0.22)
         func radius(_ n: BubbleNode, _ s: CGFloat) -> CGFloat { n.kind == .action ? 56 : min(big, max(small, s * CGFloat(n.weight.squareRoot()))) }
         var low: CGFloat = 0, high: CGFloat = 200
         for _ in 0..<30 { let s = (low + high) / 2; if list.reduce(0, { $0 + .pi * pow(radius($1, s), 2) }) > room { high = s } else { low = s } }
@@ -102,9 +102,9 @@ final class BubbleEngine {
                 bubbles[j].at.x += ux * push * (2 - a); bubbles[j].at.y += uy * push * (2 - a)
             }
             // Bubbles may slip a little past the sides, and under the tab bar, but their words stay clear.
-            let r = bubbles[i].radius
-            bubbles[i].at.x = min(max(bubbles[i].at.x, r - 14), area.width - r + 14)
-            bubbles[i].at.y = min(max(bubbles[i].at.y, r), max(r, area.height - floor - 24))
+            let r = bubbles[i].radius, slip: CGFloat = r > 58 ? 14 : 2
+            bubbles[i].at.x = min(max(bubbles[i].at.x, r - slip), area.width - r + slip)
+            bubbles[i].at.y = min(max(bubbles[i].at.y, r), max(r, area.height - floor - 40))
         }
     }
     private func mass(_ b: Bubble) -> CGFloat { held?.id == b.id ? 40 : b.node.kind == .action ? 6 : 1 }
