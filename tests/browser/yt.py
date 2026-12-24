@@ -1,0 +1,64 @@
+"""Connecting YouTube with Google: stand-ins for Google's page and for YouTube, invented channels.
+Run: python3 tests/browser/yt.py. The real Google page can only be tried on the published address."""
+from kit import *
+import urllib.parse as U
+WK = os.environ.get('ENGINE') == 'webkit'; DAY = 86400000; yid = lambda n: 'UC%020d-_' % n; key = lambda n: 'yt:' + yid(n).lower(); raw = lambda n: 'yt:' + yid(n)
+class Google:
+    def __init__(s): s.asked = []; s.answer = lambda q: {'access_token': 'pass-123', 'token_type': 'Bearer', 'expires_in': '3599', 'scope': q['scope'][0], 'state': q['state'][0]}; s.subs = []; s.fail = None; s.calls = []; s.revoked = 0
+    def page(s, r):
+        q = U.parse_qs(U.urlparse(r.request.url).query); s.asked.append(q); a = s.answer(q); r.fulfill(content_type='text/html', body='<script>location.replace(%s)</script>' % json.dumps(q['redirect_uri'][0] + '#' + U.urlencode(a)))
+    def api(s, r):
+        if r.request.method == 'OPTIONS': return r.fulfill(status=204, headers=CORS)
+        q = U.parse_qs(U.urlparse(r.request.url).query); s.calls.append((r.request.headers.get('authorization'), q)); h = {**CORS, 'content-type': 'application/json'}
+        if s.fail: return r.fulfill(status=403, headers=h, body=json.dumps({'error': {'code': 403, 'errors': [{'reason': s.fail}]}}))
+        at = int(q.get('pageToken', ['0'])[0]); b = {'items': [{'snippet': {'title': n, 'resourceId': {'channelId': yid(i)}}} for i, n in s.subs[at:at + 50]]}
+        if at + 50 < len(s.subs): b['nextPageToken'] = str(at + 50)
+        r.fulfill(status=200, headers=h, body=json.dumps(b))
+with sync_playwright() as p:
+    B = getattr(p, os.environ.get('ENGINE', 'chromium')).launch(); URL = serve(WEB); errs = []
+    def page(C, G, on=True, state=None, enter=True):
+        c = B.new_context(viewport={'width': 402, 'height': 874}, device_scale_factor=2, service_workers='block', has_touch=True, is_mobile=True, storage_state=state); g = c.new_page(); g.on('pageerror', lambda e: errs.append(str(e))); c.route('https://demo.supabase.co/**', C); c.route('https://accounts.google.com/**', G.page); c.route('https://www.googleapis.com/**', G.api); c.route('https://oauth2.googleapis.com/**', lambda r: (setattr(G, 'revoked', G.revoked + 1), r.fulfill(status=200, body='')))
+        c.route('**/config.js', lambda r: r.fulfill(content_type='text/javascript', body="window.FEED_CLEANSER={url:'https://demo.supabase.co',key:'k',google:'app-1',youtube:%s}" % ('true' if on else 'false'))); g.goto(URL); g.wait_for_timeout(700)
+        if enter: g.fill('#gEmail', 'sample@example.com'); g.click('#gSend'); g.wait_for_timeout(300); g.fill('#gDigits', '123456'); g.click('#gCheck'); g.wait_for_timeout(2400)
+        return g
+    tx = lambda g, s: ' '.join(g.inner_text(s).split()); tap = lambda g, s, ms=700: (g.locator(s).locator('visible=true').first.click(), g.wait_for_timeout(ms)); me = lambda C: C.db['me'][0]; shot = lambda g, n: SHOTS and g.screenshot(path=f'{SHOTS}/{n}.png')
+    imp = lambda g: (g.evaluate("shut();ui.imp='yt';pend=null;$('import').innerHTML='';tab('import')"), g.wait_for_timeout(600)); every = lambda C: json.dumps([v[0] for v in C.db.values()]); saved = lambda C: [a for k, v in C.db.items() if k[0] == 'a' for a in v[0]['rows']]
+
+    # ---------- Not offered until it is switched on
+    G = Google(); C = Cloud(workspace([row('ig1', t=['AI'], c=3, **pub)])); me(C)['taste'].update(hi=1, apps=['ig', 'yt']); g = page(C, G, on=False); imp(g); check('Off', 'Only the file is offered', [0, 1], [g.locator('.ytcard').count(), g.locator('#fFile').count()]); g.goto(URL + '?try=youtube'); g.wait_for_timeout(2300); imp(g); check('Off', 'A tester can switch it on', [1, False], [g.locator('.ytcard').count(), 'try=' in g.url]); g.context.close()
+    v = B.new_context(service_workers='block').new_page(); v.route('**/config.js', lambda r: r.fulfill(content_type='text/javascript', body="window.FEED_CLEANSER={url:'https://demo.supabase.co',key:'k',google:'app-1',youtube:true}")); v.route('https://demo.supabase.co/**', Cloud()); v.goto(URL); v.wait_for_timeout(700); v.click('#gLook'); v.wait_for_timeout(1500); v.evaluate("taste.apps=['yt'];ui.imp='yt';tab('import')"); v.wait_for_timeout(500); check('Off', 'Visitors without a login are not offered it', 0, v.locator('.ytcard').count()); v.context.close()
+
+    # ---------- The round trip
+    rows = [row(f'gos{i}', t=['Gossip'], c=3, **pub) for i in range(4)] + [row(yid(900), 'yt', n='From my file', t=['Food'], c=3, d='keep', **pub)]; C = Cloud(workspace(rows)); me(C)['taste'].update(w={'AI': 1, 'Gossip': -1}, hi=1, apps=['ig', 'yt']); G = Google(); G.subs = [(i, f'Channel {i}') for i in range(120)] + [(900, 'Renamed at YouTube')]
+    g = page(C, G); imp(g); shot(g, 'y1-connect'); check('Connect', 'Says what it can and cannot do', True, all(x in tx(g, '.ytcard') for x in ('Can see the channels', 'Cannot subscribe, unsubscribe', 'Never sees your Google password', 'YouTube Terms of Service'))); t0 = time.time(); tap(g, '[data-a=ytconnect]', 4500); q = G.asked[0]
+    check('Connect', 'Asks Google only to read YouTube, and to come back here', ['https://www.googleapis.com/auth/youtube.readonly', 'token', 'app-1', URL], [q['scope'][0], q['response_type'][0], q['client_id'][0], q['redirect_uri'][0]]); check('Connect', 'Nothing about the person is in the address', set(), set(q) - {'client_id', 'redirect_uri', 'response_type', 'scope', 'prompt', 'state'}); check('Connect', 'All pages are read, with the pass', [3, {'Bearer pass-123'}], [len(G.calls), {a for a, _ in G.calls}])
+    check('Connect', 'Back in Import, still signed in, showing what would change', [True, True, False], ['New 120' in tx(g, '#found'), 'Already here 1' in tx(g, '#found'), g.locator('#gate').is_visible()]); shot(g, 'y2-plan'); check('Connect', 'The pass is not in the address, not kept in the browser and not sent to the server', [False, False, False], ['pass-123' in g.url, 'pass-123' in g.evaluate('JSON.stringify({...localStorage,...sessionStorage})'), 'pass-123' in every(C)])
+    tap(g, '[data-a=commit]', 3000); g.evaluate("$('dlg').open&&$('dlg').close()"); R1 = C.rows(); check('Connect', 'Saved with the day it was loaded', [121, True], [sum(k.startswith('yt:') for k in R1), abs(R1[raw(5)]['via'] - time.time() * 1000) < 60000]); check('Connect', 'A channel from the person’s own file keeps its name and has no date', ['From my file', None, 'keep'], [R1[raw(900)]['n'], R1[raw(900)].get('via'), R1[raw(900)]['d']]); check('Connect', 'Names are not written into the list of changes', False, 'Channel' in json.dumps(me(C)))
+    imp(g); check('Connect', 'Says until when', True, 'YouTube is connected' in tx(g, '.ytcard') and 'Refresh before' in tx(g, '.ytcard')); shot(g, 'y3-connected')
+
+    # ---------- Restore points
+    g.evaluate(f"decide(['{key(1)}'],'keep','x');decide(['{key(2)}','{key(3)}'],'queue','x');decide(['{key(4)}'],'done','x');Object.assign(acc.get('{key(6)}'),{{t:['AI'],c:3,m:1}});touchAcc('{key(6)}')"); g.wait_for_timeout(1300); g.evaluate("keepPoint('x')"); g.wait_for_timeout(1300); vault = json.dumps([v[0] for k, v in C.db.items() if k.startswith('vault/')]); check('Restore', 'A restore point has the file’s channel but none from Google', [True, False], ['From my file' in vault, 'Channel 5' in vault]); g.evaluate('usePoint(points[0].id)'); g.wait_for_timeout(3000); check('Restore', 'Going back leaves the connected ones as they are', [120, 'keep'], [g.evaluate('ytLoaded().length'), g.evaluate(f"acc.get('{key(1)}')?.d")])
+
+    # ---------- Thirty days
+    age = lambda d: g.evaluate(f"(()=>{{for(const a of ytLoaded()){{a.via=Date.now()-{d}*864e5;touchAcc(idOf('yt',a.h))}}for(const a of acc.values())a.c||=1;render()}})()"); age(10); g.wait_for_timeout(1500); check('Days', 'After 10 nothing is asked', False, 'Refresh YouTube' in g.evaluate("$('hPill').textContent")); age(24); g.evaluate("tab('home')"); g.wait_for_timeout(1500); check('Days', 'After 24 Home offers to refresh', 'Refresh YouTube', tx(g, '#hPill')); shot(g, 'y4-soon'); check('Days', 'Nothing is removed yet', 0, g.evaluate('ytExpire()')); age(31); g.wait_for_timeout(1500); st = g.context.storage_state(); g.context.close()
+    g = page(C, G, state=st, enter=False); g.wait_for_timeout(4000); left = [a for a in saved(C) if a['p'] == 'yt']; check('Days', 'After 31, opening the app removes IDs and names from everywhere they are saved', [False, False], ['Channel' in every(C), yid(5) in every(C)]); check('Days', 'The file’s channel stays', [yid(900)], [a['h'] for a in left if 'h' in a]); check('Days', 'Decisions stay, under a code', [120, ['done', 'keep', 'queue', 'queue']], [sum('x' in a for a in left), sorted(a['d'] for a in left if 'x' in a and a.get('d'))]); check('Days', 'Home says so', 'Refresh YouTube', tx(g, '#hPill')); tap(g, '#hPill button'); check('Days', 'And Import explains', True, 'removed after 30 days' in tx(g, '.ytcard') and 'Your decisions are kept' in tx(g, '.ytcard')); shot(g, 'y5-gone')
+    g.evaluate("decide(['ig:gos1'],'keep','x')"); g.wait_for_timeout(1500); check('Days', 'The codes survive other changes', 120, sum('x' in a for a in saved(C))); G.subs = [x for x in G.subs if x[0] not in (4, 7)] + [(500, 'Brand new')]; tap(g, '[data-a=ytconnect]', 4500); tap(g, '[data-a=commit]', 3200); g.evaluate("$('dlg').open&&$('dlg').close()"); R2 = C.rows(); check('Days', 'Refreshing brings names and decisions back together', ['keep', 'queue', ['AI'], 'Channel 1'], [R2[raw(1)].get('d'), R2[raw(2)].get('d'), R2[raw(6)].get('t'), R2[raw(1)]['n']]); check('Days', 'No codes are left, and channels that were left are gone', [0, False, True], [sum('x' in a for a in saved(C)), raw(7) in R2, raw(500) in R2])
+
+    # ---------- Disconnect
+    imp(g); tap(g, '[data-a=ytoffask]'); shot(g, 'y6-off'); tap(g, '[data-a=ytoff]', 1800); R3 = C.rows(); check('Off', 'Deletes everything from Google at once and keeps the file’s channel', [[raw(900)], False], [[k for k in R3 if k.startswith('yt:')], 'Channel' in every(C)]); check('Off', 'Gives the pass back, and leads to Google’s own page', [1, 'https://myaccount.google.com/permissions'], [G.revoked, g.get_attribute('#dlg a.cta', 'href')]); g.evaluate("$('dlg').close()"); imp(g); check('Off', 'And can be connected again', 'Connect YouTube', tx(g, '.ytcard h2'))
+
+    # ---------- When it does not work
+    before = every(C); ok = G.answer
+    for what, ans, fail, want in (('Not allowed at Google', lambda q: {'error': 'access_denied', 'state': q['state'][0]}, None, 'You did not allow it'), ('The YouTube box was not ticked', lambda q: {**ok(q), 'scope': 'email'}, None, 'tick the YouTube box'), ('An answer nobody here asked for', lambda q: {**ok(q), 'state': 'yt.forged'}, None, 'started somewhere else'), ('YouTube not switched on yet', ok, 'accessNotConfigured', 'not switched on yet'), ('Too many today', ok, 'quotaExceeded', 'Try again tomorrow')):
+        G.answer, G.fail = ans, fail; n = len(G.calls); imp(g); tap(g, '[data-a=ytconnect]', 3800); check('Trouble', what, [True, False, True], [want in tx(g, '#found'), g.locator('[data-a=commit]').count() > 0, len(G.calls) == n or bool(fail)])
+    shot(g, 'y7-trouble'); G.answer, G.fail, G.subs = ok, None, []; imp(g); tap(g, '[data-a=ytconnect]', 3800); check('Trouble', 'No subscriptions', True, 'This account has no subscriptions' in tx(g, '#found')); check('Trouble', 'None of these changed the list', True, before == every(C)); g.context.close()
+
+    # ---------- Somebody new, and the lock
+    C = Cloud(); G = Google(); G.subs = [(1, 'One'), (2, 'Two')]; g = page(C, G); tap(g, '#uSkip', 900); g.evaluate("taste.apps=['yt'];touch('me')"); imp(g); tap(g, '[data-a=ytconnect]', 4500); tap(g, '[data-a=commit]', 2600); check('New', 'The samples give way to the real channels', [False, 2], g.evaluate("[demo,following('all').length]")); g.evaluate("$('dlg').open&&$('dlg').close();localStorage.setItem('fc-lock',JSON.stringify({wait:0,salt:'',check:'',rounds:1}))"); imp(g); tap(g, '[data-a=ytconnect]', 3500); check('New', 'With App lock on, nothing is loaded before it is opened', [1, 1], [g.locator('#lock[open]').count(), len(G.calls)]); g.context.close()
+
+    axe = os.environ.get('AXE')
+    if axe:
+        C = Cloud(workspace(rows)); me(C)['taste'].update(hi=1, apps=['ig', 'yt']); bad = []
+        for dark in ('light', 'dark'): g = page(C, Google()); g.evaluate(f"look.theme='{dark}';applyLook()"); imp(g); g.evaluate(open(axe).read()); bad += [(dark, v['id'], v['nodes'][0]['html'][:80]) for v in g.evaluate("axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag21aa','wcag22aa']})")['violations']]; g.context.close()
+        check('Access', 'No automatic accessibility faults', [], bad)
+    check('All', 'No page errors', [], [x for x in errs if not (WK and x.endswith('due to access control checks.'))][:5]); finish()

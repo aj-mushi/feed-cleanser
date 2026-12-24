@@ -306,24 +306,31 @@ function tapHome(id, at) {
 function readPill() {
   const el = $('hPill');
   if (!el) return;
-  const u = unreadList().length;
-  const w = waitingFor();
-  el.innerHTML =
-    w && !reading && !S.topic && (demo || !u)
-      ? `<button class="pillbar glass" data-a="gotfile">${i('hourglass')}${PLATFORMS[w.p].name} file ready?</button>`
-      : store && loaded && demo && !S.topic
-        ? `<button class="pillbar glass" data-a="guide">${i('compass')}Set up</button>`
-        : reading
-          ? `<button class="pillbar glass" data-a="stop" aria-label="Stop reading"><i class="bar" style="width:${(reading.n * 100) / reading.total}%"></i>${i('sparkle')}${fmt(reading.n)} of ${fmt(reading.total)}${i('stop')}</button>`
-          : u && !S.topic
-            ? `<button class="pillbar glass" data-a="readask">${i('sparkle')}${fmt(u)} to read</button>`
-            : '';
+  const u = unreadList().length,
+    w = waitingFor(),
+    due = ytDue(),
+    pill = (a, html, more = '') => `<button class="pillbar glass" data-a="${a}" ${more}>${html}</button>`,
+    refresh = () => pill('ytgo', i('youtube-logo') + 'Refresh YouTube');
+  let html = '';
+  if (reading)
+    html = pill(
+      'stop',
+      `<i class="bar" style="width:${(reading.n * 100) / reading.total}%"></i>${i('sparkle')}${fmt(reading.n)} of ${fmt(reading.total)}${i('stop')}`,
+      'aria-label="Stop reading"',
+    );
+  else if (S.topic) html = '';
+  else if (w && (demo || !u)) html = pill('gotfile', `${i('hourglass')}${PLATFORMS[w.p].name} file ready?`);
+  else if (store && loaded && demo) html = pill('guide', i('compass') + 'Set up');
+  else if (due === 'gone') html = refresh();
+  else if (u) html = pill('readask', `${i('sparkle')}${fmt(u)} to read`);
+  else if (due) html = refresh();
+  el.innerHTML = html;
 }
 const readAsk = () => {
   const u = unreadList().length;
   sheet(
     sample
-      ? `<h2 id="dlgT">Read ${plural(u, 'account')}?</h2><p class="q">Public records are checked first, on this phone. For the rest, usernames and display names go to Groq, the AI service. Nothing else is sent.</p><button class="cta" data-a="read">${i('sparkle-b')}Read them</button>`
+      ? `<h2 id="dlgT">Read ${plural(u, 'account')}?</h2><p class="q">Public records are checked first, on this phone. For the rest, usernames and display names go to Groq, the AI service. Nothing else is sent.${unreadList().some(a => a.p === 'yt') ? ' For YouTube, only the channel name goes.' : ''}</p><button class="cta" data-a="read">${i('sparkle-b')}Read them</button>`
       : `<h2 id="dlgT">${plural(u, 'account')} to read</h2><p class="q">Sign in to have the AI read them.</p><button class="cta" data-a="signin">Sign in</button>`,
   );
 };
@@ -1092,7 +1099,7 @@ function bring() {
   el.innerHTML = `<div class="scroll"><div class="head" style="min-height:0"><h1 class="word">Import</h1><div class="pair"><button class="round glass" data-a="apps" aria-label="Add or remove apps">${i('squares-four')}</button></div></div><div class="pp" role="group" aria-label="Platform">${apps()
     .map(k => `<button data-a="imp" data-k="${k}" aria-pressed="${k === p}"><span>${logo(k)}</span>${PLATFORMS[k].name}</button>`)
     .join('')}</div>
-  <div class="tiles ${yt ? 'one' : ''}"><label class="tile ${p === 'x' ? 'off' : ''}">${i('file-zip')}${yt ? 'Google Takeout file' : 'File'}<input type="file" id="fFile" multiple accept="${yt ? '.zip,.csv' : '.zip,.json,.js,.html,.htm,.csv,.txt'}" ${p === 'x' ? 'disabled' : ''}></label>${yt ? '' : `<label class="tile">${i('images')}Screenshots<input type="file" id="fShots" multiple accept="image/jpeg,image/png,image/webp"></label><button class="tile" data-a="paste">${i('list-plus')}Type</button>`}</div>
+  ${yt && ytOn() && !pend ? ytCard() + '<div class="sec"><h2>Or use a file</h2></div>' : ''}<div class="tiles ${yt ? 'one' : ''}"><label class="tile ${p === 'x' ? 'off' : ''}">${i('file-zip')}${yt ? 'Google Takeout file' : 'File'}<input type="file" id="fFile" multiple accept="${yt ? '.zip,.csv' : '.zip,.json,.js,.html,.htm,.csv,.txt'}" ${p === 'x' ? 'disabled' : ''}></label>${yt ? '' : `<label class="tile">${i('images')}Screenshots<input type="file" id="fShots" multiple accept="image/jpeg,image/png,image/webp"></label><button class="tile" data-a="paste">${i('list-plus')}Type</button>`}</div>
   <p class="q s" style="margin:10px 6px 0">Read on this phone. Files and pictures are never uploaded.</p><div id="found" aria-live="polite"></div>${pend ? '' : `<div class="sec"><h2>${yt ? 'Get the file' : `In ${PLATFORMS[p].name}`}</h2><ol class="box">${HOW[p].map(x => `<li>${esc(x)}</li>`).join('')}</ol>${yt ? `<a class="cta plain" style="margin-top:12px" href="${ASK.yt}" target="_blank" rel="noopener noreferrer">${i('arrow-up-right')}Open Google Takeout</a>` : ''}</div>`}<div class="pad"></div></div>`;
   el.scrollTop = y;
   $('fFile').onchange = e => take(e.target.files);
@@ -1187,7 +1194,7 @@ async function commit() {
   for (const b of $('found').querySelectorAll('button')) b.disabled = true;
   await keepPoint('Before an import');
   if (pend !== mine) return;
-  const {r, p, c, whole, act} = mine;
+  const {r, p, c, whole, act, via} = mine;
   pend = null;
   if (demo && (r.hasFol || r.hasFans)) {
     acc = new Map();
@@ -1196,12 +1203,14 @@ async function commit() {
     delete taste.run;
   }
   const now = Date.now(),
-    diff = compareLists(acc, p, r, whole, now);
+    diff = compareLists(acc, p, r, whole, now),
+    was = p === 'yt' ? new Map([...acc].filter(([, a]) => a.p === 'yt').map(([id, a]) => [id, {n: a.n, via: a.via}])) : null;
   const {info, touched} = applyImport(acc, p, r, whole, Date.now());
   for (const id of touched) {
     const a = acc.get(id);
     if (a) applyDirectory(a);
   }
+  if (was) await ytSettle(r, via, whole, was);
   if (act) applyActivity(p, act);
   addCount(p, {
     fol: c?.fol ?? (whole && r.hasFol ? r.fol.size : null),
@@ -1209,7 +1218,8 @@ async function commit() {
     folSrc: c?.fol != null ? 'Screenshot' : 'Import',
     fansSrc: c?.fans != null ? 'Screenshot' : 'Import',
   });
-  keepChanges(diff);
+  // News about channels loaded from Google is shown once and not saved, because it names them.
+  if (!via) keepChanges(diff);
   if (taste.ask?.p === p) delete taste.ask;
   taste.hi ||= now;
   touch('me', ...new Set([...touched].map(id => 'a' + bucketOf(id))));
@@ -1292,6 +1302,7 @@ function wipeAsk() {
 }
 async function wipe() {
   acc = demoAcc();
+  held.clear();
   demo = true;
   taste = {w: {...START}, custom: []};
   counts = {};
@@ -1393,6 +1404,18 @@ const A = {
   },
   profile,
   apps: () => appsSheet(),
+  ytconnect: (k, el) => {
+    el.disabled = true;
+    ytConnect();
+  },
+  ytgo: () => {
+    ui.imp = 'yt';
+    pend = null;
+    $('import').innerHTML = '';
+    tab('import');
+  },
+  ytoffask: ytOffAsk,
+  ytoff: ytOff,
   lock: () => lockSheet(),
   lockset: async () => {
     if (await FC_LOCK.choose()) lockSheet();
@@ -1928,7 +1951,9 @@ loadPicks().then(() => {
       if ((fresh || left || first) && !document.activeElement?.matches('input,textarea')) render();
       showSaved(!loaded);
       if (first && loaded) keepDay();
-      if (first && loaded && guideDue() && !S.panel && !$('dlg').open) guide();
+      if (loaded) ytExpire();
+      if (first && loaded && window.FC_YT) ytBack();
+      else if (first && loaded && guideDue() && !S.panel && !$('dlg').open) guide();
       if (first && loaded && !demo && Date.now() - (points[0]?.at || 0) > 6048e5) setTimeout(() => keepPoint('Weekly copy'), 4000);
       if (loaded && dirty.size) {
         clearTimeout(saveTimer);

@@ -4,7 +4,7 @@ const db = new PGlite();
 await db.exec(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.uid', true), '')::uuid $$; grant usage on schema auth, public to anon, authenticated, service_role; grant execute on function auth.uid() to anon, authenticated; create publication supabase_realtime;
 insert into auth.users values ('${A}'), ('${B}');`);
-for (const f of ['20261222073102_feed_cleanser', '20261222073225_close_guard_function', '20261222075806_waits_do_not_count', '20261223134000_thirty_ai_requests_a_day', '20261223150000_missing_accounts']) await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'));
+for (const f of ['20261222073102_feed_cleanser', '20261222073225_close_guard_function', '20261222075806_waits_do_not_count', '20261223134000_thirty_ai_requests_a_day', '20261223150000_missing_accounts', '20261224130000_youtube_thirty_days']) await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'));
 const as = async (role, uid, sql, args) => { await db.exec(`reset role; select set_config('request.uid', '${uid || ''}', false); set role ${role}`); try { return (await db.query(sql, args)).rows; } finally { await db.exec('reset role'); } };
 const put = "insert into public.documents(path, body) values ($1, $2) on conflict (user_id, path) do update set body = excluded.body";
 test('people reach only their own documents', async () => {
@@ -31,4 +31,13 @@ test('an account is hidden only after three different people report it', async (
   await db.exec(`delete from auth.users where id = '${P[2]}'`); assert.equal(await hidden(), 0, 'deleting an account removes its reports');
   for (let i = 0; i < 60; i++) await tell(P[0], 'x' + i); assert.equal((await tell(P[0], 'more'))[0].ok, false); assert.equal((await db.query(`select count(*)::int n from public.missing_reports where user_id = '${P[0]}'`)).rows[0].n, 50);
   for (const q of ['select * from public.missing_reports', `select public.report_missing('${P[0]}', 'ig', 'a')`, `select public.missing_accounts('ig', array['a'])`]) for (const r of ['authenticated', 'anon']) await assert.rejects(as(r, P[0], q), /permission denied/);
+});
+
+test('YouTube: after 30 days the ID and name go, the decision stays under a code, and nothing else changes', async () => {
+  const {createHash} = await import('node:crypto'), id = n => 'UC' + String(n).padStart(20, '0') + '-_', day = 864e5, now = Date.now(), code = createHash('sha256').update(id(1)).digest('hex').slice(0, 16);
+  const old = {p: 'yt', h: id(1), n: 'Old Channel', y: 'about', f: 1, at: 1, via: now - 31 * day, d: 'keep', t: ['AI'], c: 3}, young = {p: 'yt', h: id(2), n: 'Young', f: 1, via: now - 29 * day}, file = {p: 'yt', h: id(3), n: 'From a file', f: 1, at: 1}, odd = {p: 'yt', h: id(4), n: 'Odd', via: 'x'}, ig = {p: 'ig', h: 'somebody', f: 1, via: 1};
+  await as('authenticated', B, put, ['a40', {rows: [young, old, file, odd]}]); await as('authenticated', B, put, ['a41', {rows: [young]}]); await as('authenticated', B, put, ['a3', {rows: [ig]}]); await as('authenticated', B, put, ['a42', {rows: 'broken'}]); await as('authenticated', B, put, ['me', {taste: {w: {AI: 1}, run: {ids: ['yt:uc1', 'ig:a']}}, skip: ['yt:uc1', 'ig:b'], look: {name: 'S'}}]);
+  assert.equal((await as('service_role', '', 'select public.expire_youtube(30) as n'))[0].n, 1); const get = async p => (await as('authenticated', B, 'select body from public.documents where path = $1', [p]))[0].body;
+  assert.deepEqual((await get('a40')).rows, [young, {p: 'yt', x: code, d: 'keep', t: ['AI'], c: 3}, file, odd]); assert.deepEqual([(await get('a41')).rows, (await get('a3')).rows, (await get('a42')).rows], [[young], [ig], 'broken']); assert.deepEqual(await get('me'), {taste: {w: {AI: 1}}, skip: ['ig:b'], look: {name: 'S'}});
+  assert.equal((await as('service_role', '', 'select public.expire_youtube(30) as n'))[0].n, 0, 'nothing left to do'); await assert.rejects(as('authenticated', B, 'select public.expire_youtube(0)'), /permission denied/);
 });

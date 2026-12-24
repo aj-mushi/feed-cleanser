@@ -3115,3 +3115,56 @@ img.av {
   width: 52px;
   height: 52px;
 }
+
+/* Connect YouTube */
+.ytcard {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin-top: 20px;
+  padding: 20px;
+  border-radius: 30px;
+  background: var(--card);
+}
+.ytcard .cta {
+  width: 100%;
+  margin-top: 4px;
+}
+.ytcard .link {
+  justify-self: center;
+}
+.ytcard + .sec + .tiles {
+  margin-top: 0;
+}
+.appic.big {
+  width: 58px;
+  height: 58px;
+  background: var(--signal);
+  color: #fff;
+}
+.appic.big svg {
+  width: 32px;
+  height: 32px;
+}
+.can {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  font-size: 15px;
+}
+.can li {
+  display: flex;
+  gap: 10px;
+}
+.can svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+  margin-top: 2px;
+  color: var(--quiet);
+}
+.can li:first-child svg {
+  color: var(--good);
+}

@@ -272,6 +272,7 @@ function merge3(base, mine, theirs) {
   const out = {}; for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])) { const v = merge3(plain(base) ? base[k] : undefined, mine[k], theirs[k]); if (v !== undefined) out[k] = v; }
   return out;
 }
-const byId = b => Object.fromEntries((b?.rows || []).filter(a => a && typeof a.h === 'string').map(a => [idOf(a.p, a.h), a]));
+// A row with x and no h is a YouTube decision kept without its channel (see new/yt.js).
+const byId = b => Object.fromEntries((b?.rows || []).filter(a => a && typeof (a.h ?? a.x) === 'string').map(a => [a.h == null ? 'x:' + a.x : idOf(a.p, a.h), a]));
 const mergeDoc = (base, mine, theirs) => mine?.rows ? {rows: Object.values(merge3(byId(base), byId(mine), byId(theirs)))} : merge3(base, mine, theirs);
 if (typeof module !== 'undefined') module.exports = {merge3, mergeDoc, PLATFORMS, TOPICS, START, DIRECTORY, EVIDENCE, applyDirectory, evidenceOf, confirmed, canBulk, addReading, readingOf, observed, planImport, judge, tally, cleanHandle, readText, readZip, textUpTo, mergeReads, applyImport, idOf, bucketOf};
