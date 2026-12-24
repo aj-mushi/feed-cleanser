@@ -3104,3 +3104,14 @@ img.av {
 .plus {
   touch-action: none;
 }
+/* Five apps still fit in one row */
+.pp:has(> :nth-child(5)) {
+  grid-template-columns: repeat(5, 1fr);
+}
+.pp:has(> :nth-child(5)) button {
+  font-size: 11px;
+}
+.pp:has(> :nth-child(5)) span {
+  width: 52px;
+  height: 52px;
+}
