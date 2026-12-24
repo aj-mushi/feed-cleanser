@@ -81,8 +81,10 @@ let fanOpen = null;
 function fan(btn) {
   const items = [...apps().map(p => [p, LOOKS[p], PLATFORMS[p].name]), ['add', 'squares-four', 'Add or remove apps']],
     b = btn.getBoundingClientRect(),
-    x = b.x + b.width / 2,
-    y = b.y + b.height / 2,
+    // On a computer the app is a column in the middle of the window, so places are counted from its own corner.
+    home = $('app').getBoundingClientRect(),
+    x = b.x + b.width / 2 - home.x - $('app').clientLeft,
+    y = b.y + b.height / 2 - home.y - $('app').clientTop,
     n = items.length,
     R = Math.max(128, ((n - 1) * 66) / (Math.PI * 0.45)),
     el = document.createElement('div');
@@ -90,7 +92,7 @@ function fan(btn) {
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', 'Import from');
-  el.innerHTML = `<p class="fanname" aria-hidden="true" style="bottom:${innerHeight - y + R + 74}px">Import from</p>${items
+  el.innerHTML = `<p class="fanname" aria-hidden="true" style="bottom:${$('app').clientHeight - y + R + 74}px">Import from</p>${items
     .map(([k, ic, name], j) => {
       // From just above the dock round to straight up, and a little past it where there is room.
       const a = ((172 - (j * 81) / Math.max(1, n - 1)) * Math.PI) / 180,
