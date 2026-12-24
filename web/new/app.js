@@ -190,6 +190,7 @@ function sheet(html, o = {}) {
   d.onclose = o.closed || null;
   d.innerHTML = `<div class="grab" aria-hidden="true"></div><div class="sheet" tabindex="-1" autofocus ${o.id ? `data-id="${esc(o.id)}"` : ''}>${html}</div>`;
   if (!d.open) d.showModal();
+  FC_LOCK.raise();
   d.scrollTop = 0;
 }
 function shut() {
@@ -1225,11 +1226,11 @@ function profile() {
   ${slide(['light', 'auto', 'dark'], look.theme, 'mode', k => `aria-label="${{light: 'Light', auto: 'Match my phone', dark: 'Dark'}[k]}">${i({light: 'sun', auto: 'circle-half', dark: 'moon'}[k])}`).replace('class="seg"', 'class="seg" style="margin:0"')}
   ${store ? totalsCard() : ''}
   <div data-keep role="group" aria-label="Language">${slide(Object.keys(LANGS), lang, 'lang', k => `>${LANGS[k]}`).replace('class="seg"', 'class="seg" style="margin:0"')}</div>${lang === 'en' ? '' : '<p class="q s" style="margin:-6px 6px 0">Draft translation. Tell us what sounds wrong.</p>'}
-  <div class="box"><label class="sumrow" style="min-height:54px">${i('shield-check')}Protect people who follow you<input type="checkbox" class="sw" id="rule" ${taste.rules?.back ? 'checked' : ''}></label></div>
+  <div class="box"><label class="sumrow" style="min-height:54px">${i('shield-check')}Protect people who follow you<input type="checkbox" class="sw" id="rule" ${taste.rules?.back ? 'checked' : ''}></label>${u ? `<button class="sumrow" data-a="lock" style="width:100%;min-height:54px">${i('lock-simple')}App lock<b>${FC_LOCK.on() ? 'On' : 'Off'}</b></button>` : ''}</div>
   ${store && !demo ? `<div class="box">${points.map(p => `<div class="item"><span class="av">${i('clock-counter-clockwise')}</span><span class="t"><b>${day(p.at)}</b><span class="q">${esc(tr(p.why))}, ${fmt(p.n)}</span></span><button class="round" data-a="askpoint" data-k="${esc(p.id)}" aria-label="Restore ${day(p.at)}">${i('arrow-counter-clockwise')}</button></div>`).join('')}<button class="sumrow" data-a="point" style="width:100%;min-height:54px;color:var(--tint);font-weight:500">${i('bookmark-simple')}Save a restore point</button></div>` : ''}
   <div class="tools"><button class="act" data-a="guide">${i('compass')}Set up</button><button class="act" data-a="remind" aria-pressed="${!!taste.rem}">${i('calendar-plus')}Reminder</button></div>
   <div class="tools"><button class="act" data-a="backup">${i('arrow-down')}Download</button><label class="act">${i('arrow-up')}Restore<input type="file" id="fBack" accept=".json"></label><button class="act" data-a="wipeask">${i('trash')}Delete</button></div>
-  <div class="two">${u ? `<button class="cta plain" data-a="signout">${i('sign-out')}Sign out</button>` : `<button class="cta" data-a="signin">Sign in</button>`}${u ? '<a class="cta plain" href="classic.html">Earlier app</a>' : ''}</div>${u ? `<p class="q s" style="overflow-wrap:anywhere">${esc(u.mail)} · <a href="${lang === 'en' ? 'privacy' : 'privacy-' + lang}.html">Privacy</a></p>` : ''}`,
+  <div class="two">${u ? `<button class="cta plain" data-a="signout">${i('sign-out')}Sign out</button>` : `<button class="cta" data-a="signin">Sign in</button>`}${u && !FC_LOCK.on() ? '<a class="cta plain" href="classic.html">Earlier app</a>' : ''}</div>${u ? `<p class="q s" style="overflow-wrap:anywhere">${esc(u.mail)} · <a href="${lang === 'en' ? 'privacy' : 'privacy-' + lang}.html">Privacy</a></p>` : ''}`,
     {
       closed: () => {
         S.prof = false;
@@ -1242,6 +1243,22 @@ function profile() {
     },
   );
   showSaved();
+}
+
+// ---------- App lock ----------
+async function lockSheet(note = '') {
+  const l = FC_LOCK.get(),
+    bio = await FC_LOCK.canBio();
+  if (!l)
+    return sheet(
+      `<h2 id="dlgT">App lock</h2><p class="q">Asks for a PIN${bio ? ', your face or your fingerprint' : ''} before your list is shown. It works on this phone only.</p><p class="q">It keeps out somebody who picks up your phone. It is not a replacement for your phone’s own passcode.</p><button class="cta" data-a="lockset">${i('lock-simple')}Set a PIN</button><button class="link" data-a="profile">Back</button>`,
+    );
+  sheet(
+    `<h2 id="dlgT">App lock is on</h2>${note ? `<p class="q" role="status">${note}</p>` : ''}
+  ${bio || l.bio ? `<div class="box"><label class="sumrow" style="min-height:54px">${i('fingerprint')}Face or fingerprint<input type="checkbox" class="sw" id="lockBio" ${l.bio ? 'checked' : ''}></label></div>` : '<p class="q">This browser does not offer face or fingerprint, so the PIN is used.</p>'}
+  <div><p class="q" style="margin-bottom:6px">Lock after I leave</p>${slide(['0', '1', '5', '15'], String(l.wait), 'lockwait', k => `>${{0: 'At once', 1: '1 min', 5: '5 min', 15: '15 min'}[k]}`).replace('class="seg"', 'class="seg" style="margin:0"')}</div>
+  <div class="two"><button class="cta plain" data-a="lockpin">Change PIN</button><button class="cta plain" data-a="lockoff">Turn off</button></div><button class="link" data-a="profile">Back</button>`,
+  );
 }
 
 function wipeAsk() {
@@ -1352,6 +1369,22 @@ const A = {
     for (const b of s.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.k === k);
   },
   profile,
+  lock: () => lockSheet(),
+  lockset: async () => {
+    if (await FC_LOCK.choose()) lockSheet();
+  },
+  lockpin: async () => {
+    if ((await FC_LOCK.prove()) && (await FC_LOCK.choose())) lockSheet('PIN changed');
+  },
+  lockoff: async () => {
+    if (!(await FC_LOCK.prove())) return;
+    FC_LOCK.off();
+    lockSheet();
+  },
+  lockwait: k => {
+    FC_LOCK.setWait(+k);
+    lockSheet();
+  },
   wipeask: wipeAsk,
   wipe,
   leaveask: () =>
@@ -1744,7 +1777,16 @@ $('dlg').addEventListener('cancel', e => {
   e.preventDefault();
   shut();
 });
-$('dlg').addEventListener('change', e => {
+$('dlg').addEventListener('change', async e => {
+  if (e.target.id === 'lockBio') {
+    const on = e.target.checked;
+    e.target.disabled = true;
+    let note = '';
+    if (!on) FC_LOCK.bioOff();
+    else if (!(await FC_LOCK.bioOn())) note = 'Your phone did not confirm. The PIN still works.';
+    if ($('lockBio')) lockSheet(note);
+    return;
+  }
   if (e.target.id === 'rule') {
     taste.rules = {...taste.rules, back: e.target.checked};
     touch('me');

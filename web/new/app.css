@@ -2785,3 +2785,163 @@ img.av {
 .why {
   text-align: left;
 }
+
+/* Sliding along the dock and the switches */
+.dock,
+.plats,
+.seg {
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.gliding .pill,
+.gliding .bead {
+  transition: scale 0.3s var(--spring);
+  scale: 1.06;
+}
+.dock.gliding .pill {
+  background: light-dark(#7a35ff24, #b99aff33);
+  scale: 1.04 1.08;
+}
+.dock.gliding button[aria-current]:not(.near) {
+  color: inherit;
+}
+.dock button.near {
+  color: var(--tint);
+}
+.dock button.near svg {
+  scale: 1.18;
+}
+.plats.gliding [aria-pressed='true']:not(.near) {
+  color: inherit;
+}
+.plats button.near {
+  color: var(--mist);
+}
+
+/* App lock */
+#lock {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--mist);
+  color: var(--ink);
+  overflow: hidden auto;
+  animation: none;
+  transform: none;
+}
+#lock[open] {
+  display: grid;
+}
+#lock .orbs {
+  opacity: 0.4;
+  translate: 0 -110px;
+}
+.lockin {
+  position: relative;
+  margin: auto;
+  padding: max(16px, env(safe-area-inset-top)) 20px max(16px, env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.lockic svg {
+  width: 30px;
+  height: 30px;
+  color: var(--tint);
+}
+#lockN {
+  min-height: 22px;
+  color: var(--quiet);
+}
+#lockN.gerr {
+  color: var(--warn);
+}
+.pins {
+  display: flex;
+  gap: 16px;
+  margin: 6px 0 14px;
+}
+.pins i {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1.5px solid var(--quiet);
+  transition: background 0.12s;
+}
+.pins .on {
+  background: var(--tint);
+  border-color: var(--tint);
+}
+.npad {
+  display: grid;
+  grid-template-columns: repeat(3, 72px);
+  gap: 12px 22px;
+}
+.nkey {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font:
+    500 28px/1 -apple-system,
+    system-ui,
+    sans-serif;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.nkey svg {
+  width: 28px;
+  height: 28px;
+}
+.nkey:active {
+  background: var(--lilac);
+}
+.nkey:disabled {
+  opacity: 0.35;
+}
+.lockask {
+  position: absolute;
+  inset: auto 10px max(10px, env(safe-area-inset-bottom));
+  max-width: 420px;
+  margin: auto;
+  padding: 22px;
+  border-radius: 30px;
+  background: var(--card);
+  box-shadow: 0 10px 50px #16121f40;
+  display: grid;
+  gap: 14px;
+}
+@media (max-height: 620px) {
+  .lockic {
+    display: none;
+  }
+  .npad {
+    grid-template-columns: repeat(3, 62px);
+    gap: 8px 20px;
+  }
+  .nkey {
+    width: 62px;
+    height: 62px;
+  }
+}
+/* Nothing of the list is visible or readable behind the lock, or in the app switcher where the phone allows it. */
+.locked #app,
+.locked #dlg,
+.veil #app,
+.veil #dlg {
+  visibility: hidden;
+}
+.locked #dlg::backdrop {
+  background: none;
+}

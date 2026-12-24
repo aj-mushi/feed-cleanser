@@ -2,6 +2,8 @@
 // Connects the app to its own login, storage and AI. app.js asks for "db", "user", "sample" and "downloads";
 // this file provides them through Supabase, so the app itself does not care where it runs.
 (() => {
+// This older page has no app lock, so while the lock is on it hands over to the main app.
+try { if (localStorage.getItem('fc-lock')) return location.replace('./'); } catch {}
 const $ = id => document.getElementById(id), cfg = window.FEED_CLEANSER || {}, ready = /^https:\/\//.test(cfg.url || '') && !!cfg.key;
 const sb = ready ? supabase.createClient(cfg.url, cfg.key, {auth: {flowType: 'pkce'}}) : null;
 let who = null;

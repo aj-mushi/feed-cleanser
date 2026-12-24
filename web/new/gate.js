@@ -40,7 +40,9 @@
     },
     clear() {
       try {
-        for (const k of ['fc-user', 'fc-visit']) localStorage.removeItem(k);
+        for (const k of ['fc-user', 'fc-visit', 'fc-lock', 'fc-away']) localStorage.removeItem(k);
+        // Without a connection the login cannot be ended on the server, so its key is removed here as well.
+        for (const k of Object.keys(localStorage)) if (k.startsWith('sb-')) localStorage.removeItem(k);
       } catch {}
       return this.run('readwrite', s => s.clear()).catch(() => {});
     },
@@ -202,7 +204,9 @@
   const busy = (b, on) => {
     b.disabled = on;
   };
-  function open(user) {
+  async function open(user) {
+    // Nothing of the list is loaded until the lock is open.
+    if (user && FC_LOCK.due()) await FC_LOCK.ask();
     who = user;
     if (user)
       try {
@@ -216,6 +220,7 @@
       'core.js',
       'sample.js',
       'shots.js',
+      'new/glide.js',
       'new/data.js',
       'new/know.js',
       'new/bubbles.js',
@@ -286,7 +291,7 @@
       return true;
     },
     signOut: async () => {
-      await sb.auth.signOut({scope: 'local'});
+      await sb.auth.signOut({scope: 'local'}).catch(() => {});
       await local.clear();
       location.reload();
     },

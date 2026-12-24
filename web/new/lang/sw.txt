@@ -623,3 +623,38 @@ Clickbait | Habari za kunasa
 Less * | * kidogo
 More * | * zaidi
 *, percent | *, asilimia
+
+# App lock
+App lock | Kufuli ya programu
+App lock is on | Kufuli ya programu imewashwa
+On | Imewashwa
+Off | Imezimwa
+Set a PIN | Weka PIN
+Choose a PIN | Chagua PIN
+Change PIN | Badilisha PIN
+PIN changed | PIN imebadilishwa
+Turn off | Zima
+Enter your PIN | Weka PIN yako
+Enter it again | Iweke tena
+Wrong PIN | PIN si sahihi
+Forgot PIN? | Umesahau PIN?
+Forgot your PIN? | Umesahau PIN yako?
+Feed Cleanser is locked | Feed Cleanser imefungwa
+Six numbers, for this phone only | Tarakimu sita, kwa simu hii tu
+Those did not match. Choose again. | Hazikulingana. Chagua tena.
+Too easy to guess. Choose another. | Ni rahisi kukisia. Chagua nyingine.
+Too many tries. Wait # s. | Umejaribu mara nyingi. Subiri sekunde #.
+Not recognised. Use your PIN. | Haikutambuliwa. Tumia PIN yako.
+Face or fingerprint | Uso au alama ya kidole
+Use face or fingerprint | Tumia uso au alama ya kidole
+Delete the last number | Futa tarakimu ya mwisho
+# of # numbers entered | Tarakimu # kati ya # zimewekwa
+Asks for a PIN before your list is shown. It works on this phone only. | Huomba PIN kabla ya kuonyesha orodha yako. Hufanya kazi kwenye simu hii tu.
+Asks for a PIN, your face or your fingerprint before your list is shown. It works on this phone only. | Huomba PIN, uso wako au alama ya kidole kabla ya kuonyesha orodha yako. Hufanya kazi kwenye simu hii tu.
+It keeps out somebody who picks up your phone. It is not a replacement for your phone’s own passcode. | Humzuia mtu anayeshika simu yako. Si mbadala wa nywila ya simu yenyewe.
+This browser does not offer face or fingerprint, so the PIN is used. | Kivinjari hiki hakina uso wala alama ya kidole, kwa hiyo PIN hutumika.
+Your phone did not confirm. The PIN still works. | Simu yako haikuthibitisha. PIN bado inafanya kazi.
+Lock after I leave | Funga nikiondoka baada ya
+At once | Papo hapo
+# min | Dakika #
+Sign out, then sign in again. Your saved list stays in your account. Changes made without a connection and not saved yet are lost. | Ondoka, kisha ingia tena. Orodha yako iliyohifadhiwa hubaki kwenye akaunti yako. Mabadiliko yaliyofanywa bila mtandao na hayajahifadhiwa yatapotea.
