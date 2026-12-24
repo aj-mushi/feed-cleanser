@@ -132,7 +132,8 @@ function lineChart(all, days, unit, title) {
 // This month, counted from the decisions themselves, so undoing one changes the total straight away.
 function monthSummary(now = new Date()) {
   const from = new Date(now.getFullYear(), now.getMonth(), 1).getTime(),
-    out = [...acc.values()].filter(a => a.d === 'done' && a.at2 >= from && (ui.plat === 'all' || a.p === ui.plat)),
+    ok = seen(),
+    out = [...acc.values()].filter(a => a.d === 'done' && a.at2 >= from && ok(a)),
     days = scoreLine().filter(r => r.t >= from);
   return {
     name: now.toLocaleDateString(LOCALE, {month: 'long'}),
@@ -144,7 +145,7 @@ function monthSummary(now = new Date()) {
 }
 function trendSheet(days = S.range || 30) {
   S.range = days;
-  const ps = Object.keys(PLATFORMS).filter(p => (ui.plat === 'all' || p === ui.plat) && folLine(p).length),
+  const ps = apps().filter(p => (ui.plat === 'all' || p === ui.plat) && folLine(p).length),
     m = monthSummary(),
     line = (ic, t, v) => `<div class="sumrow">${i(ic)}<span>${t}</span><b>${v}</b></div>`;
   sheet(`<h2 id="dlgT">Trends</h2>${slide(['1', '7', '30'], String(days), 'range', k => `>${{1: '24 h', 7: '7 days', 30: '30 days'}[k]}`).replace('class="seg"', 'class="seg" style="margin:0"')}<div class="box">${lineChart(scoreLine(), days, '%', 'Fits you, all platforms')}</div>${ps.map(p => `<div class="box">${lineChart(folLine(p), days, '', `Following on ${PLATFORMS[p].name}`)}</div>`).join('')}

@@ -107,7 +107,11 @@ async function remindAdd() {
 }
 
 // ---------- The guide ----------
-const ASK = {ig: 'https://accountscenter.instagram.com/info_and_permissions/', tt: 'https://www.tiktok.com/setting/'};
+const ASK = {
+  ig: 'https://accountscenter.instagram.com/info_and_permissions/',
+  tt: 'https://www.tiktok.com/setting/',
+  yt: 'https://takeout.google.com/takeout/custom/youtube',
+};
 const guideDue = () => !!store && demo && !taste.hi,
   waitingFor = () => (taste.ask && PLATFORMS[taste.ask.p] ? taste.ask : null);
 function guide(from) {
@@ -196,6 +200,7 @@ function guide(from) {
           };
         };
         const list = () => {
+          if (!apps().includes(ui.imp)) ui.imp = apps()[0];
           const p = ui.imp,
             slow = !!ASK[p],
             ask = taste.ask?.p === p;
@@ -203,8 +208,8 @@ function guide(from) {
             .map(k => [k, PLATFORMS[k]])
             .map(([k, x]) => `<button data-p="${k}" aria-pressed="${k === p}"><span>${logo(k)}</span>${x.name}</button>`)
             .join('')}</div>
-      <ol class="box" style="margin-top:20px">${HOW[p].map(x => `<li>${esc(x.replace(' above', ''))}</li>`).join('')}</ol><p class="q s" style="margin:12px 6px">${slow ? `${PLATFORMS[p].name} prepares the file and tells you when it is ready. That can take a few minutes or a few days. ` : ''}Read on this phone. Never uploaded, and never your password.</p></div>
-      <div class="foot" style="display:grid;gap:8px">${slow ? `<a class="cta" href="${ASK[p]}" target="_blank" rel="noopener noreferrer">${logo(p)}Open ${PLATFORMS[p].name}</a><div class="two"><button class="cta plain" id="uHave">${i('file-zip')}I have it</button><button class="cta plain" id="uAsked" aria-pressed="${ask}">${i('hourglass')}I asked for it</button></div>` : `<button class="cta" id="uHave">${i('images')}Add screenshots</button>`}</div>`);
+      <ol class="box" style="margin-top:20px">${HOW[p].map(x => `<li>${esc(x.replace(' above', ''))}</li>`).join('')}</ol><p class="q s" style="margin:12px 6px">${slow ? `${p === 'yt' ? 'Google' : PLATFORMS[p].name} prepares the file and tells you when it is ready. That can take a few minutes or a few days. ` : ''}Read on this phone. Never uploaded, and never your password.</p></div>
+      <div class="foot" style="display:grid;gap:8px">${slow ? `<a class="cta" href="${ASK[p]}" target="_blank" rel="noopener noreferrer">${logo(p)}Open ${p === 'yt' ? 'Google Takeout' : PLATFORMS[p].name}</a><div class="two"><button class="cta plain" id="uHave">${i('file-zip')}I have it</button><button class="cta plain" id="uAsked" aria-pressed="${ask}">${i('hourglass')}I asked for it</button></div>` : `<button class="cta" id="uHave">${i('images')}Add screenshots</button>`}</div>`);
           body.querySelector('.pp').onclick = e => {
             const b = e.target.closest('[data-p]');
             if (b) {

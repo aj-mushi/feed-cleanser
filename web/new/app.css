@@ -2999,7 +2999,7 @@ img.av {
   color: #fff;
 }
 .appcard[aria-pressed='true'] small {
-  color: #ffffffd9;
+  color: #fff;
 }
 .appcard[aria-pressed='true'] .appic {
   background: #ffffff2e;
@@ -3009,7 +3009,7 @@ img.av {
   box-shadow: inset 0 0 0 1.5px var(--line);
   color: var(--quiet);
 }
-.tick {
+.chk {
   position: absolute;
   top: 16px;
   right: 16px;
@@ -3023,11 +3023,11 @@ img.av {
   scale: 0;
   transition: scale 0.45s var(--spring);
 }
-.tick svg {
+.chk svg {
   width: 15px;
   height: 15px;
 }
-[aria-pressed='true'] > .tick {
+[aria-pressed='true'] > .chk {
   scale: 1;
 }
 #dlg .appgrid {
@@ -3097,55 +3097,10 @@ img.av {
   text-align: right;
 }
 
-/* YouTube */
-.ytcard {
-  display: grid;
-  justify-items: start;
-  gap: 10px;
-  margin-top: 20px;
-  padding: 20px;
-  border-radius: 30px;
-  background: var(--card);
+/* One wide tile, for an app that only has a file */
+.tiles.one {
+  grid-template-columns: 1fr;
 }
-.ytcard .cta {
-  width: 100%;
-  margin-top: 4px;
-}
-.appic.big {
-  width: 58px;
-  height: 58px;
-  background: var(--signal);
-  color: #fff;
-}
-.appic.big svg {
-  width: 32px;
-  height: 32px;
-}
-.can {
-  list-style: none;
-  margin: 6px 0 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-  font-size: 15px;
-}
-.can li {
-  display: flex;
-  gap: 10px;
-}
-.can svg {
-  width: 19px;
-  height: 19px;
-  flex: none;
-  margin-top: 2px;
-  color: var(--quiet);
-}
-.can li:first-child svg {
-  color: var(--good);
-}
-.hid {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
+.plus {
+  touch-action: none;
 }

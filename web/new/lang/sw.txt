@@ -87,7 +87,7 @@ Sample accounts. Import to begin. | Akaunti za mfano. Ingiza orodha yako kuanza.
 Looking around | Hali ya majaribio
 
 See who deserves a place in your feed. | Ona nani anastahili nafasi kwenye mlisho wako.
-Checks who you follow on Instagram, TikTok, X and Threads against what you want more of. You decide, and nothing is unfollowed for you. | Inalinganisha unaowafuata Instagram, TikTok, X na Threads na mambo unayotaka zaidi. Wewe ndiye unayeamua. Hakuna akaunti itakayoachwa kufuatwa bila wewe.
+Checks who you follow on Instagram, YouTube, TikTok, X and Threads against what you want more of. You decide, and nothing is unfollowed for you. | Inalinganisha unaowafuata Instagram, YouTube, TikTok, X na Threads na mambo unayotaka zaidi. Wewe ndiye unayeamua. Hakuna akaunti itakayoachwa kufuatwa bila wewe.
 
 # Home
 *, # account, off-topic | *, akaunti #, nje ya mada
@@ -658,3 +658,29 @@ Lock after I leave | Funga nikiondoka baada ya
 At once | Papo hapo
 # min | Dakika #
 Sign out, then sign in again. Your saved list stays in your account. Changes made without a connection and not saved yet are lost. | Ondoka, kisha ingia tena. Orodha yako iliyohifadhiwa hubaki kwenye akaunti yako. Mabadiliko yaliyofanywa bila mtandao na hayajahifadhiwa yatapotea.
+
+# Choosing apps, and YouTube
+Which apps do you use? | Unatumia programu zipi?
+Choose any. You can add more later. | Chagua yoyote. Unaweza kuongeza nyingine baadaye.
+Your apps | Programu zako
+Only these are shown. Taking one away hides its list, and does not delete it. | Hizi tu ndizo zinaonyeshwa. Ukiondoa moja, orodha yake inafichwa, haifutwi.
+Choose at least one | Chagua angalau moja
+Add or remove apps | Ongeza au ondoa programu
+Import from | Ingiza kutoka
+Export file | Faili la data
+Google Takeout file | Faili la Google Takeout
+File or screenshots | Faili au picha za skrini
+Coming later | Itakuja baadaye
+Get the file | Pata faili
+Open Google Takeout | Fungua Google Takeout
+Open Google Takeout and choose only YouTube. | Fungua Google Takeout na uchague YouTube tu.
+Under All YouTube data, choose only subscriptions, then create the export. | Kwenye data yote ya YouTube, chagua usajili (subscriptions) tu, kisha tengeneza faili.
+YouTube channel | Chaneli ya YouTube
+Unsubscribed? | Umejiondoa?
+No YouTube suggestions yet | Bado hakuna mapendekezo ya YouTube
+Add another app from the + button to find accounts there. | Ongeza programu nyingine kwa kitufe cha + ili kupata akaunti huko.
+No subscriptions in that file. Choose the ZIP from Google Takeout as it is. | Hakuna usajili kwenye faili hilo. Chagua ZIP ya Google Takeout kama ilivyo.
+No subscriptions in this ZIP. In Google Takeout, choose YouTube, then subscriptions. | Hakuna usajili kwenye ZIP hii. Kwenye Google Takeout, chagua YouTube, kisha usajili.
+Apps | Programu
+Facebook | Facebook
+YouTube | YouTube

@@ -10,14 +10,16 @@ const PLATFORMS = {
   th: {name: 'Threads', url: h => 'https://www.threads.com/@' + h, max: 30,
     how: ['If your Meta export contains a Threads following file, drop that ZIP here.', 'Or open your profile, tap your followers, then Following, and take screenshots as you scroll.', 'Add them all here. They are read on this device and never uploaded.', 'Check the usernames it found, then import.']},
   yt: {name: 'YouTube', url: h => 'https://www.youtube.com/channel/' + h, max: 24,
-    how: ['Connect with Google, or open Google Takeout.', 'Choose YouTube, then only subscriptions.', 'Drop the ZIP here as it is.']}
+    how: ['Open Google Takeout and choose only YouTube.', 'Under All YouTube data, choose only subscriptions, then create the export.', 'Drop the ZIP here as it is.']}
 };
 const TOPICS = ['AI', 'Data & analytics', 'Technology', 'Programming', 'Football', 'Other sports', 'Gaming', 'Books', 'Education', 'Science', 'Business', 'Money', 'News', 'Politics', 'Music', 'Film & TV', 'Anime', 'Comedy & memes', 'Art & design', 'Photography', 'Fashion & beauty', 'Food', 'Fitness', 'Health', 'Travel', 'Nature', 'Faith', 'Motivation', 'Shopping & promos', 'Gossip', 'Drama', 'Clickbait'];
 const START = {AI: 1, 'Data & analytics': 1, Technology: 1, Football: 1, Books: 1, Gossip: -1, Drama: -1, Clickbait: -1};
 
 const idOf = (p, h) => p + ':' + h.toLowerCase();
-const BUCKETS = 32;
-const bucketOf = id => { let n = 7; for (const c of id) n = (n * 31 + c.charCodeAt(0)) >>> 0; return n % BUCKETS; };
+// Accounts are saved in 64 parts. YouTube has the second half to itself, so a copy of the app from before YouTube,
+// still open somewhere, never saves over a part that holds channels it does not know about.
+const BUCKETS = 64;
+const bucketOf = id => { let n = 7; for (const c of id) n = (n * 31 + c.charCodeAt(0)) >>> 0; return n % 32 + (id.startsWith('yt:') ? 32 : 0); };
 
 // Official accounts, matched on platform and exact username only. Each was checked against the owner's own site
 // or announcement in December 2026: help.openai.com/articles/11725090, claude.com, gemini.google/about,
@@ -108,9 +110,12 @@ const readingOf = (list, k) => { const l = list?.at(-1); return l?.[k] == null ?
 const observed = (list, k) => (list || []).filter(r => r[k] != null && (r[k + 'At'] == null || r[k + 'At'] === r.at));
 
 // ---- Reading files ----
+// A YouTube channel is known by its ID, which never changes. Its name is what people see.
+const CHANNEL = /^UC[\w-]{22}$/;
 function cleanHandle(v, p) {
   if (typeof v !== 'string') return '';
   let s = v.trim();
+  if (p === 'yt') { s = s.match(/^https?:\/\/(?:www\.|m\.)?youtube\.com\/channel\/([\w-]+)/i)?.[1] || s; return CHANNEL.test(s) ? s : ''; }
   if (/^https?:/i.test(s)) {
     try { const u = new URL(s); if (!/(^|\.)(instagram|tiktok|threads|x|twitter)\.(com|net)$/i.test(u.hostname)) return ''; s = u.pathname.replace(/^\/(_u\/)?/, '').split('/')[0]; } catch { return ''; }
   }
@@ -155,7 +160,19 @@ function splitRow(l) {
   for (let i = 0; i < l.length; i++) { const c = l[i]; if (c === '"') { if (q && l[i + 1] === '"') { out[out.length - 1] += '"'; i++; } else q = !q; } else if (!q && /[,\t;]/.test(c)) out.push(''); else out[out.length - 1] += c; }
   return out.map(x => x.trim());
 }
+// Google Takeout: channel ID, its address, its name. The header and the file name are in the person's own language, so neither is relied on.
+// Other files in the same export also hold channel IDs, so a row counts only when the address beside the ID agrees with it.
+function readChannels(text) {
+  const out = {fol: [], fans: [], hasFol: false, hasFans: false, skipped: 0, bad: []};
+  for (const l of text.replace(/^\uFEFF/, '').split(/\r?\n/)) {
+    const m = l.match(/^"?(UC[\w-]{22})"?,"?https?:\/\/(?:www\.)?youtube\.com\/channel\/(UC[\w-]{22})"?,(.*)$/i); if (!m || m[1] !== m[2]) continue;
+    const n = m[3].trim().replace(/^"([\s\S]*)"$/, (_, x) => x.replace(/""/g, '"')).trim();
+    out.fol.push({h: m[1], n: n.slice(0, 80)});
+  }
+  out.hasFol = out.fol.length > 0; return out;
+}
 function readText(name, text, p) {
+  if (p === 'yt') return readChannels(text);
   if (/\.(json|js)$/i.test(name)) return readJson(name, text, p);
   const out = {fol: [], fans: [], hasFol: false, hasFans: false, skipped: 0, bad: []};
   const fans = /follower|fans/i.test(name), key = fans ? 'fans' : 'fol';
@@ -194,11 +211,12 @@ async function readZip(file, p, most = 300e6) {
   for (let at = 0; at + 46 <= size;) {
     if (dir.getUint32(at, true) !== 0x02014b50) throw Error(bad);
     const len = dir.getUint16(at + 28, true), path = dec.decode(new Uint8Array(dir.buffer, at + 46, len)), name = path.split('/').pop();
-    const ok = p === 'tt' ? /(user_data.*\.json|^(following|followers?)( list)?\.txt)$/i.test(name)
+    const ok = p === 'yt' ? /\.csv$/i.test(name) : p === 'tt' ? /(user_data.*\.json|^(following|followers?)( list)?\.txt)$/i.test(name)
       : /^(following|followers?)([_-]\d+)?\.(json|html?)$/i.test(name) && (p === 'th') === /threads/i.test(path);
     if (ok && !path.startsWith('__MACOSX')) found.push({name, at: dir.getUint32(at + 42, true), bytes: dir.getUint32(at + 20, true), raw: dir.getUint32(at + 24, true), how: dir.getUint16(at + 10, true)});
     at += 46 + len + dir.getUint16(at + 30, true) + dir.getUint16(at + 32, true);
   }
+  if (!found.length && p === 'yt') throw Error('No subscriptions in this ZIP. In Google Takeout, choose YouTube, then subscriptions.');
   if (!found.length) throw Error('No ' + PLATFORMS[p].name + ' following list in this ZIP. Check that the platform chosen above matches the file.');
   const left = {n: most}, json = found.some(f => /json$/i.test(f.name)), out = [];
   for (const f of found.filter(f => !json || /json$/i.test(f.name)).slice(0, 100)) {
@@ -208,6 +226,7 @@ async function readZip(file, p, most = 300e6) {
     if (f.how === 8) s = s.pipeThrough(new DecompressionStream('deflate-raw'));
     out.push(readText(f.name, await textUpTo(s, left), p));
   }
+  if (p === 'yt' && !out.some(x => x.hasFol)) throw Error('No subscriptions in this ZIP. In Google Takeout, choose YouTube, then subscriptions.');
   return out;
 }
 function mergeReads(parts) {
@@ -231,7 +250,7 @@ function applyImport(acc, p, r, complete, now) {
     for (const [k, x] of r.fol) {
       const id = p + ':' + k, a = acc.get(id);
       if (!a) { acc.set(id, {p, h: x.h, n: x.n, f: 1, at: now}); info.added++; }
-      else { if (!a.f) { info.added++; if (a.d === 'done') { a.d = ''; a.ok = 0; } } else if (a.d === 'done' && complete) { a.d = 'queue'; info.reopened++; } a.f = 1; if (x.n && !a.n) a.n = x.n; }
+      else { if (p === 'yt' && x.n) a.n = x.n; if (!a.f) { info.added++; if (a.d === 'done') { a.d = ''; a.ok = 0; } } else if (a.d === 'done' && complete) { a.d = 'queue'; info.reopened++; } a.f = 1; if (x.n && !a.n) a.n = x.n; }
       touched.add(id);
     }
   }

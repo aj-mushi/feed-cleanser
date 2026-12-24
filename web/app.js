@@ -18,7 +18,8 @@ let points = [];
 let undo = null, pend = null, sample = null, limits = null, store = null, reading = null, loaded = false;
 
 const topicsAll = () => [...new Set([...TOPICS, ...taste.custom])];
-const following = (p = ui.plat) => [...acc.values()].filter(a => a.f && (p === 'all' || a.p === p));
+// This earlier page does not show YouTube. The channels are kept as they are.
+const following = (p = ui.plat) => [...acc.values()].filter(a => a.f && a.p !== 'yt' && (p === 'all' || a.p === p));
 const J = a => judge(a, taste.w, taste.rules), T = l => tally(l, taste.w, taste.rules), bulk = a => canBulk(a, taste.w, taste.rules);
 const where = (p = ui.plat) => p === 'all' ? '' : ' on ' + PLATFORMS[p].name;
 const nameOf = a => a.n || a.h;
@@ -164,7 +165,7 @@ function lookSheet() {
 // ---------- Mix ----------
 const pickHtml = (items, on, act) => items.map(([k, l]) => `<button data-act="${act}" data-k="${esc(k)}" aria-pressed="${k === on}">${esc(l)}</button>`).join('');
 const VIEWS = ['mix', 'clean', 'import', 'follow', 'insights', 'profile', 'topics'];
-const platItems = all => [...(all ? [['all', 'All']] : []), ...Object.entries(PLATFORMS).map(([k, p]) => [k, p.name])];
+const platItems = all => [...(all ? [['all', 'All']] : []), ...Object.entries(PLATFORMS).filter(x => x[0] !== 'yt').map(([k, p]) => [k, p.name])];
 function renderMix() {
   const list = following(), n = T(list), hr = new Date().getHours();
   greet(hr);
@@ -176,7 +177,7 @@ function renderMix() {
   $('progress').textContent = need ? `${fmt(mine)} of ${fmt(need)} reviewed${where()}` : 'Review progress'; $('sortedBar').innerHTML = `<i style="width:${need ? mine * 100 / need : 0}%"></i>`;
   const x = nextUp(list, n), btn = ([l, act, k], c) => `<button class="btn ${c}" data-act="${act}"${k ? ` data-k="${k}"` : ''}>${l}</button>`;
   $('nextT').textContent = x.t; $('nextS').textContent = x.s; $('nextB').innerHTML = x.b.map((b, i) => btn(b, i ? '' : 'primary')).join('');
-  $('mini').innerHTML = Object.entries(PLATFORMS).map(([k, p]) => { const fol = readingOf(counts[k], 'fol'), fans = readingOf(counts[k], 'fans'), l = following(k).length; return `<button class="box" data-act="counts" data-k="${k}"><span class="ico" style="--c:${PC[k]}"><i class="ph-fill ph-${PLOGO[k]}-logo" aria-hidden="true"></i></span><span aria-label="${p.name}">${fol || fans ? `<span><b>${fol ? fmt(fol.n) : '?'}</b> <span class="mute sm" style="display:inline">following</span></span><span class="sm mute">${fans ? fmt(fans.n) + ' followers' : 'Followers not set'}</span>` : `<b>${p.name}</b><span class="sm mute">${l ? `${fmt(l)} in your list` : 'Not added yet'}</span>`}</span></button>`; }).join('');
+  $('mini').innerHTML = Object.entries(PLATFORMS).filter(x => x[0] !== 'yt').map(([k, p]) => { const fol = readingOf(counts[k], 'fol'), fans = readingOf(counts[k], 'fans'), l = following(k).length; return `<button class="box" data-act="counts" data-k="${k}"><span class="ico" style="--c:${PC[k]}"><i class="ph-fill ph-${PLOGO[k]}-logo" aria-hidden="true"></i></span><span aria-label="${p.name}">${fol || fans ? `<span><b>${fol ? fmt(fol.n) : '?'}</b> <span class="mute sm" style="display:inline">following</span></span><span class="sm mute">${fans ? fmt(fans.n) + ' followers' : 'Followers not set'}</span>` : `<b>${p.name}</b><span class="sm mute">${l ? `${fmt(l)} in your list` : 'Not added yet'}</span>`}</span></button>`; }).join('');
   steps();
 }
 // The one most useful thing to do now, for the platform on screen.
@@ -291,7 +292,7 @@ function dials(list) {
 }
 const PC = {ig: '#e0348a', tt: '#0f9f9a', x: 'var(--ink)', th: 'var(--ink)'};
 function plats() {
-  $('plats').innerHTML = Object.entries(PLATFORMS).map(([k, p]) => {
+  $('plats').innerHTML = Object.entries(PLATFORMS).filter(x => x[0] !== 'yt').map(([k, p]) => {
     const all = following(k), l = all.filter(a => a.d !== 'done'), n = T(l), back = l.filter(a => a.b).length, t = {}, seenAt = r => r ? `<span class="mute xs">${esc(r.src)}, ${day(r.at)}</span>` : '';
     const fol = readingOf(counts[k], 'fol'), fans = readingOf(counts[k], 'fans'), hist = observed(counts[k], 'fans'), was = hist.at(-2)?.fans, gap = fans && was != null ? fans.n - was : 0, diff = gap ? ` (${gap > 0 ? '+' : ''}${fmt(gap)})` : '';
     for (const a of l) if (a.t?.[0]) t[a.t[0]] = (t[a.t[0]] || 0) + 1;
@@ -308,7 +309,7 @@ const rank = {off: 0, unsure: 1, neutral: 2, unread: 3, fits: 4, person: 5, kept
 // Everything on the Clean page comes from these, after the platform filter: headings, tabs, counts, search, queue and bulk actions.
 const groups = (p = ui.plat) => {
   const l = following(p);
-  return {decide: l.filter(a => !a.pr && !['keep', 'queue', 'done'].includes(a.d)), queue: l.filter(a => a.d === 'queue'), done: [...acc.values()].filter(a => a.d === 'done' && (p === 'all' || a.p === p)), kept: l.filter(a => a.pr || a.d === 'keep')};
+  return {decide: l.filter(a => !a.pr && !['keep', 'queue', 'done'].includes(a.d)), queue: l.filter(a => a.d === 'queue'), done: [...acc.values()].filter(a => a.d === 'done' && a.p !== 'yt' && (p === 'all' || a.p === p)), kept: l.filter(a => a.pr || a.d === 'keep')};
 };
 const matching = g => g.decide.filter(a => (!ui.topic || groupOf(a) === ui.topic || a.t?.includes(ui.topic)) && (!ui.q || (a.h + ' ' + (a.n || '') + ' ' + (a.t || []).join(' ')).toLowerCase().includes(ui.q)));
 function deck(l) {
@@ -610,7 +611,7 @@ function renderProfile() {
   $('profT').textContent = firstName() || 'Profile'; showSaved(); showPoints();
   const set = Object.keys(taste.w).length, kept = groups('all').kept.length, link = (href, ic, c, t, s) => `<a class="box" href="${href}">${ico(ic, c)}<span>${t}<span class="mute sm">${s}</span></span></a>`;
   $('links').innerHTML = link('#topics', 'dial', '#ffab1a', 'Topics', set ? `${plural(set, 'topic')} set` : 'Choose what you want') + `<button class="box" data-act="openkept">${ico('fits', '#7c5cff')}<span>Protected and kept<span class="mute sm">${plural(kept, 'account')}</span></span></button>` + link('#import', 'up', '#3f82ff', 'Import', 'Add or update a list');
-  $('centre').innerHTML = Object.entries(PLATFORMS).map(([k, p]) => {
+  $('centre').innerHTML = Object.entries(PLATFORMS).filter(x => x[0] !== 'yt').map(([k, p]) => {
     const me = prof(k), tot = (f, l) => { const r = readingOf(counts[k], f); return `<div><b>${r ? fmt(r.n) : 'Not set'}</b><span>${l}</span>${r ? `<span class="mute xs">${esc(r.src)}, ${day(r.at)}</span>` : ''}</div>`; }, past = pastOf(k);
     return `<article class="box stack" data-plat="${k}"><div class="who">${pav(k)}<div><h3>${p.name}</h3><p class="mute">${me.h ? '@' + esc(me.h) : 'Username not added'}</p></div></div><div class="tot">${tot('fans', 'Followers')}${tot('fol', 'Following')}</div>
     <div><b class="sm">Update these totals</b><div class="row" style="margin-top:6px"><button class="btn small" data-act="counts" data-k="${k}">Type them</button><button class="btn small" data-act="shotfor" data-k="${k}">Use a screenshot</button></div></div>

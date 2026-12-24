@@ -27,6 +27,8 @@ function compareLists(before, p, r, whole, now) {
       left: cut([...old].filter(([h, a]) => !r[k].has(h) && !(k === 'fol' && a.d === 'done')).map(x => x[1].h)),
     };
   }
+  // A channel that is gone from the list is gone from here too, so its name is kept with the news.
+  if (p === 'yt' && out.fol) out.names = Object.fromEntries(out.fol.left.l.map(h => [h, before.get(idOf(p, h))?.n || '']));
   return out.fol || out.fans ? out : null;
 }
 const keepChanges = c => {
@@ -51,8 +53,8 @@ const signed = n => (n > 0 ? '+' + fmt(n) : n < 0 ? '−' + fmt(-n) : 'no change
 function changesSheet(c = lastChange()) {
   if (!c) return;
   const line = (h, k) => {
-    const a = acc.get(idOf(c.p, h)) || {p: c.p, h};
-    return `<a class="item" href="${esc(url(a))}" target="_blank" rel="noopener noreferrer"><span class="av" aria-hidden="true">${initials(a)}</span><span class="t"><b>${esc(nameOf(a))}</b><span class="q">${esc(a.h)}</span></span><span style="padding:0 10px;color:var(--quiet)">${i('arrow-up-right')}</span></a>`;
+    const a = acc.get(idOf(c.p, h)) || {p: c.p, h, n: c.names?.[h]};
+    return `<a class="item" href="${esc(url(a))}" target="_blank" rel="noopener noreferrer"><span class="av" aria-hidden="true">${initials(a)}</span><span class="t"><b>${esc(nameOf(a))}</b><span class="q">${esc(underOf(a))}</span></span><span style="padding:0 10px;color:var(--quiet)">${i('arrow-up-right')}</span></a>`;
   };
   sheet(`<h2 id="dlgT">What changed</h2><p class="q s">${PLATFORMS[c.p].name}, ${span(c)}${c.fol ? `. Following ${fmt(c.fol.was)} to ${fmt(c.fol.now)}` : ''}${c.fans ? `. Followers ${fmt(c.fans.was)} to ${fmt(c.fans.now)}` : ''}.</p>
   ${partsOf(c)

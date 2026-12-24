@@ -111,7 +111,7 @@ function sortPanel(from) {
           const says = a => !t || [...wordsOf(a)].some(w => WORD.get(w) === t || learned().get(w)?.[t]);
           l = [...l].sort((x, y) => says(y) - says(x));
           swap(
-            `<div class="sheetin"><div class="quest"><h1>${t ? `Which are ${esc(t)}?` : `${fmt(all)} closed ${all === 1 ? 'account' : 'accounts'}`}</h1><p class="q s">${t ? 'Tick the right ones. The rest go back to unclear.' : 'Instagram has already removed these. Clear them from your list here.'}</p></div><div class="ticks">${l.map(a => `<button data-id="${esc(idOf(a.p, a.h))}" aria-pressed="${says(a)}">${mark(a)}<span><b>${esc(nameOf(a))}</b><span class="q">${esc(a.h)}</span></span><i>${i('check-b')}</i></button>`).join('')}</div></div><div class="two foot"><button class="cta plain" id="sAll">All</button><button class="cta" id="sOk"></button></div>`,
+            `<div class="sheetin"><div class="quest"><h1>${t ? `Which are ${esc(t)}?` : `${fmt(all)} closed ${all === 1 ? 'account' : 'accounts'}`}</h1><p class="q s">${t ? 'Tick the right ones. The rest go back to unclear.' : 'Instagram has already removed these. Clear them from your list here.'}</p></div><div class="ticks">${l.map(a => `<button data-id="${esc(idOf(a.p, a.h))}" aria-pressed="${says(a)}">${mark(a)}<span><b>${esc(nameOf(a))}</b><span class="q">${esc(underOf(a))}</span></span><i>${i('check-b')}</i></button>`).join('')}</div></div><div class="two foot"><button class="cta plain" id="sAll">All</button><button class="cta" id="sOk"></button></div>`,
           );
           const btns = [...body.querySelectorAll('.ticks button')],
             count = () => {
@@ -174,7 +174,7 @@ function sortPanel(from) {
               .slice(0, 11 - g.length),
             re = reacts(a);
           swap(
-            `<div class="asked"><span class="av">${initials(a)}</span><div><h2>${esc(nameOf(a))}</h2><span class="at">${logo(a.p)}${esc(a.h)}</span>${re ? `<span class="at q">${i('heart')}${esc(re)}</span>` : ''}</div>${demoRows.has(a) ? '' : `<a class="round glass" href="${esc(url(a))}" target="_blank" rel="noopener noreferrer" aria-label="Look at the profile">${i('arrow-up-right-b')}</a>`}</div><p class="q s" style="padding:6px 4px 0">${a.c === 1 && !g.length ? 'Nothing to go on yet. Look at the profile, or choose Later.' : g.length ? 'Dashed ones are guesses from the name. Look at the profile if you are not sure.' : ''}</p><div class="field" id="sField"></div><div class="tools foot"><button class="act" id="sKnow">${i('user')}I know them</button><button class="act" id="sLater">${i('skip-forward')}Later</button></div>`,
+            `<div class="asked"><span class="av">${initials(a)}</span><div><h2>${esc(nameOf(a))}</h2><span class="at">${logo(a.p)}${esc(underOf(a))}</span>${re ? `<span class="at q">${i('heart')}${esc(re)}</span>` : ''}</div>${demoRows.has(a) ? '' : `<a class="round glass" href="${esc(url(a))}" target="_blank" rel="noopener noreferrer" aria-label="Look at the profile">${i('arrow-up-right-b')}</a>`}</div><p class="q s" style="padding:6px 4px 0">${a.c === 1 && !g.length ? 'Nothing to go on yet. Look at the profile, or choose Later.' : g.length ? 'Dashed ones are guesses from the name. Look at the profile if you are not sure.' : ''}</p><div class="field" id="sField"></div><div class="tools foot"><button class="act" id="sKnow">${i('user')}I know them</button><button class="act" id="sLater">${i('skip-forward')}Later</button></div>`,
           );
           const go = (t, at) => {
             if (busy) return;
@@ -243,7 +243,7 @@ function sortPanel(from) {
               .slice(0, 12)
               .map(
                 a =>
-                  `<button data-id="${esc(idOf(a.p, a.h))}" aria-pressed="true">${mark(a)}<span><b>${esc(nameOf(a))}</b><span class="q">${esc(a.h)}</span></span><i>${i('check-b')}</i></button>`,
+                  `<button data-id="${esc(idOf(a.p, a.h))}" aria-pressed="true">${mark(a)}<span><b>${esc(nameOf(a))}</b><span class="q">${esc(underOf(a))}</span></span><i>${i('check-b')}</i></button>`,
               )
               .join(
                 '',

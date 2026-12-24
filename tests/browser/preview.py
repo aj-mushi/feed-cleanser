@@ -16,7 +16,7 @@ with sync_playwright() as p:
         if not cloud: g.click('#gLook')
         elif not state: g.fill('#gEmail', 'sample@example.com'); g.click('#gSend'); g.wait_for_timeout(250); g.fill('#gDigits', '123456'); g.click('#gCheck')
         g.wait_for_timeout(1500); return g
-    tab = lambda g, k: (g.click(f'#tabs [data-k={k}]'), g.wait_for_timeout(700))
+    tab = lambda g, k: (open_tab(g, k), g.wait_for_timeout(700))
     act = lambda g, a, k=None: (g.locator(f'[data-a={a}]' + (f'[data-k="{k}"]' if k else '')).locator('visible=true').first.click(), g.wait_for_timeout(650))
     tx = lambda g, s: ' '.join(g.inner_text(s).split())
     saved = lambda C, i: {k: C.rows().get(i, {}).get(k) for k in ('d', 'pr')}

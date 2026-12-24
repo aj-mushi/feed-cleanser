@@ -3,19 +3,22 @@
 const ORDER = ['ig', 'yt', 'tt', 'x', 'th'];
 const LATER = {fb: 'Facebook'};
 const LOOKS = {ig: 'instagram-logo', tt: 'tiktok-logo', yt: 'youtube-logo', x: 'x-logo', th: 'threads-logo', fb: 'facebook-logo'};
-// People from before this choice existed keep every app they already have a list for.
+// People from before this choice existed, and those who skipped it, keep the four apps the app always had.
 const apps = () => {
-  const all = ORDER,
-    mine = all.filter(p => taste.apps?.includes(p));
-  if (mine.length) return mine;
-  const has = demo ? [] : all.filter(p => following(p).length);
-  return has.length ? has : all.filter(p => p !== 'yt');
+  const mine = ORDER.filter(p => taste.apps?.includes(p));
+  return mine.length ? mine : ORDER.filter(p => p !== 'yt');
 };
-const HINT = {ig: 'Export file', tt: 'Export file', yt: 'Connect or file', x: 'Screenshots', th: 'File or screenshots'};
+// The sample accounts are shown even to somebody who chose only apps that have no samples.
+const shownApps = () => {
+  const on = new Set(apps());
+  if (!demo || [...acc.values()].some(a => on.has(a.p))) return on;
+  return new Set(ORDER);
+};
+const HINT = {ig: 'Export file', tt: 'Export file', yt: 'Google Takeout file', x: 'Screenshots', th: 'File or screenshots'};
 const pickGrid = on =>
   `<div class="appgrid" role="group" aria-label="Apps">${ORDER.map(
     p =>
-      `<button type="button" class="appcard" data-app="${p}" aria-pressed="${on.has(p)}"><span class="appic">${i(LOOKS[p])}</span><b>${PLATFORMS[p].name}</b><small>${HINT[p]}</small><i class="tick">${i('check-b')}</i></button>`,
+      `<button type="button" class="appcard" data-app="${p}" aria-pressed="${on.has(p)}"><span class="appic">${i(LOOKS[p])}</span><b>${PLATFORMS[p].name}</b><small>${HINT[p]}</small><i class="chk">${i('check-b')}</i></button>`,
   ).join('')}${Object.entries(LATER)
     .map(([p, n]) => `<div class="appcard off"><span class="appic">${i(LOOKS[p])}</span><b>${n}</b><small>Coming later</small></div>`)
     .join('')}</div>`;
@@ -84,6 +87,9 @@ function fan(btn) {
     R = Math.max(128, ((n - 1) * 66) / (Math.PI * 0.45)),
     el = document.createElement('div');
   el.className = 'fan';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-label', 'Import from');
   el.innerHTML = `<p class="fanname" aria-hidden="true" style="bottom:${innerHeight - y + R + 74}px">Import from</p>${items
     .map(([k, ic, name], j) => {
       // From just above the dock round to straight up, and a little past it where there is room.
@@ -98,6 +104,7 @@ function fan(btn) {
   el.classList.add('on');
   fanOpen = el;
   btn.setAttribute('aria-expanded', 'true');
+  document.querySelector('main').inert = true;
 }
 function fanNear(x, y) {
   let best = null,
@@ -124,6 +131,7 @@ function fanShut(k) {
   fanOpen = null;
   $('tabs').querySelector('.plus').removeAttribute('aria-expanded');
   el.classList.remove('on');
+  document.querySelector('main').inert = false;
   setTimeout(() => el.remove(), CALM.matches ? 0 : 220);
   if (k === 'add') return appsSheet();
   if (k) {
@@ -159,7 +167,11 @@ function fanShut(k) {
     e => {
       if (e.target.closest?.('.plus')) {
         e.stopPropagation();
-        if (!fanOpen && !e.detail) fan(e.target.closest('.plus'));
+        // A keyboard or a screen reader presses it without a finger.
+        if (!fanOpen && !e.detail) {
+          fan(e.target.closest('.plus'));
+          fanOpen.querySelector('button').focus();
+        }
         return;
       }
       if (!fanOpen || !e.target.closest?.('.fan')) return;
@@ -168,10 +180,19 @@ function fanShut(k) {
     },
     true,
   );
-  document.addEventListener('keydown', e => e.key === 'Escape' && fanOpen && fanShut(''));
+  document.addEventListener('keydown', e => {
+    if (!fanOpen) return;
+    if (e.key === 'Escape') {
+      fanShut('');
+      $('tabs').querySelector('.plus').focus();
+    }
+    if (e.key === 'Tab') {
+      // Focus goes round the fan, never behind it.
+      const l = [...fanOpen.querySelectorAll('button')],
+        at = l.indexOf(document.activeElement);
+      e.preventDefault();
+      l[(at + (e.shiftKey ? -1 : 1) + l.length) % l.length].focus();
+    }
+  });
+  addEventListener('resize', () => fanShut(''));
 }
-
-// ---------- YouTube ----------
-const ytCard = () =>
-  `<div class="ytcard"><span class="appic big">${i('youtube-logo')}</span><h2>Connect YouTube</h2><p class="q">Your subscriptions load by themselves. Google asks you first.</p><button class="cta" data-a="ytconnect">${i('google-logo')}Continue with Google</button><ul class="can"><li>${i('check')}Can see the channels you subscribe to</li><li>${i('x')}Cannot subscribe, unsubscribe, post or comment</li><li>${i('x')}Never sees your Google password</li></ul></div>
-  <div class="sec"><h2>Or use a file</h2><div class="box"><label class="sumrow" style="min-height:58px;cursor:pointer">${i('file-zip')}Google Takeout file<b>Choose</b><input type="file" id="fFile" multiple accept=".zip,.csv" class="hid"></label></div><p class="q s" style="margin:10px 6px 0">Read on this phone and never uploaded. In Google Takeout, choose YouTube, then only subscriptions.</p></div>`;
