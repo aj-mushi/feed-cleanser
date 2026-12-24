@@ -71,4 +71,5 @@ with sync_playwright() as p:
         for m in ('light', 'dark'): g.emulate_media(color_scheme=m); g.evaluate("look.theme='auto';applyLook()"); g.wait_for_timeout(500); check('Access', f'The lock screen has no serious problems, {m}', [], [v['id'] for v in g.evaluate("axe.run('#lock').then(r=>r.violations)") if v['impact'] in ('serious', 'critical')]); shot('lock-' + m)
     g.set_viewport_size({'width': 320, 'height': 568}); g.wait_for_timeout(300); check('Access', 'Fits the smallest iPhone', True, g.evaluate("(()=>{const d=document.getElementById('lock');return d.scrollHeight<=d.clientHeight+1&&d.scrollWidth<=d.clientWidth})()")); shot('lock-small')
     v = B.new_context(service_workers='block').new_page(); v.route('https://demo.supabase.co/**', Cloud()); v.goto(URL); v.wait_for_timeout(700); v.click('#gLook'); v.wait_for_timeout(1500); v.evaluate('profile()'); v.wait_for_timeout(400); check('Visitors', 'No lock on the samples', 0, v.locator('[data-a=lock]').count())
-    check('All', 'No page errors', [], errs[:5]); finish()
+    # WebKit also reports a request that was cut short, by leaving the page or by the switched-off connection above, as a page error. Only those are set aside.
+    check('All', 'No page errors', [], [x for x in errs if not (WK and 'demo.supabase.co' in x and x.endswith('due to access control checks.'))][:5]); finish()
