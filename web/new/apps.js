@@ -155,6 +155,8 @@ function fanShut(k) {
     fanNear(e.clientX, e.clientY);
   });
   addEventListener('pointerup', e => {
+    // iPhones send no click for a touch on an empty part of the page, so touching beside the fan is noticed here.
+    if (!hold && fanOpen && e.target === fanOpen) return fanShut('');
     if (!hold || e.pointerId !== hold.id) return;
     const far = hold.far;
     hold = null;
