@@ -8,7 +8,9 @@ const PLATFORMS = {
   x: {name: 'X', url: h => 'https://x.com/' + h, max: 15,
     how: ['The X archive lists account numbers, not usernames, so it cannot be used here.', 'Open your profile, tap Following, and take screenshots as you scroll.', 'Add all the screenshots here at once. They are read on this device and never uploaded.', 'Check the usernames it found, then import. You can also type or paste them.']},
   th: {name: 'Threads', url: h => 'https://www.threads.com/@' + h, max: 30,
-    how: ['If your Meta export contains a Threads following file, drop that ZIP here.', 'Or open your profile, tap your followers, then Following, and take screenshots as you scroll.', 'Add them all here. They are read on this device and never uploaded.', 'Check the usernames it found, then import.']}
+    how: ['If your Meta export contains a Threads following file, drop that ZIP here.', 'Or open your profile, tap your followers, then Following, and take screenshots as you scroll.', 'Add them all here. They are read on this device and never uploaded.', 'Check the usernames it found, then import.']},
+  yt: {name: 'YouTube', url: h => 'https://www.youtube.com/channel/' + h, max: 24,
+    how: ['Connect with Google, or open Google Takeout.', 'Choose YouTube, then only subscriptions.', 'Drop the ZIP here as it is.']}
 };
 const TOPICS = ['AI', 'Data & analytics', 'Technology', 'Programming', 'Football', 'Other sports', 'Gaming', 'Books', 'Education', 'Science', 'Business', 'Money', 'News', 'Politics', 'Music', 'Film & TV', 'Anime', 'Comedy & memes', 'Art & design', 'Photography', 'Fashion & beauty', 'Food', 'Fitness', 'Health', 'Travel', 'Nature', 'Faith', 'Motivation', 'Shopping & promos', 'Gossip', 'Drama', 'Clickbait'];
 const START = {AI: 1, 'Data & analytics': 1, Technology: 1, Football: 1, Books: 1, Gossip: -1, Drama: -1, Clickbait: -1};

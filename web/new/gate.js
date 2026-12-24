@@ -225,6 +225,7 @@
       'new/know.js',
       'new/bubbles.js',
       'new/sort.js',
+      'new/apps.js',
       'new/start.js',
       'new/changes.js',
       'new/totals.js',

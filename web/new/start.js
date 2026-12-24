@@ -116,7 +116,8 @@ function guide(from) {
   let step = 0,
     field = null;
   if (again) for (const t in taste.w) if (taste.w[t]) pick[t] = Math.sign(taste.w[t]);
-  const N = 3;
+  const N = 4,
+    mine = new Set(again || taste.apps ? apps() : []);
   openPanel(
     {
       name: 'guide',
@@ -186,7 +187,7 @@ function guide(from) {
             $('uSay').onclick = () => {
               sayFeed(l => {
                 for (const x of l) pick[x.t] = x.v;
-                go(0);
+                go(1);
               });
             };
           $('uNext').onclick = () => {
@@ -198,9 +199,8 @@ function guide(from) {
           const p = ui.imp,
             slow = !!ASK[p],
             ask = taste.ask?.p === p;
-          put(`<div class="sheetin"><div class="quest"><h1>Bring in who you follow</h1></div><div class="pp" role="group" aria-label="Platform">${Object.entries(
-            PLATFORMS,
-          )
+          put(`<div class="sheetin"><div class="quest"><h1>Bring in who you follow</h1></div><div class="pp" role="group" aria-label="Platform">${apps()
+            .map(k => [k, PLATFORMS[k]])
             .map(([k, x]) => `<button data-p="${k}" aria-pressed="${k === p}"><span>${logo(k)}</span>${x.name}</button>`)
             .join('')}</div>
       <ol class="box" style="margin-top:20px">${HOW[p].map(x => `<li>${esc(x.replace(' above', ''))}</li>`).join('')}</ol><p class="q s" style="margin:12px 6px">${slow ? `${PLATFORMS[p].name} prepares the file and tells you when it is ready. That can take a few minutes or a few days. ` : ''}Read on this phone. Never uploaded, and never your password.</p></div>
@@ -222,8 +222,25 @@ function guide(from) {
             $('uAsked').onclick = () => {
               taste.ask = {p, at: Date.now()};
               touch('me');
-              go(3);
+              go(4);
             };
+        };
+        const which = () => {
+          put(
+            `<div class="sheetin"><div class="quest"><h1>Which apps do you use?</h1><p>Choose any. You can add more later.</p></div>${pickGrid(mine)}</div><div class="foot"><button class="cta" id="uNext" style="width:100%"></button></div>`,
+          );
+          const paint = () => {
+            $('uNext').disabled = !mine.size;
+            $('uNext').innerHTML = mine.size ? `${i('check-b')}${mine.size} chosen` : 'Choose one or more';
+          };
+          wirePick(body.querySelector('.appgrid'), mine, paint);
+          paint();
+          $('uNext').onclick = () => {
+            taste.apps = ORDER.filter(p => mine.has(p));
+            ui.imp = taste.apps[0];
+            touch('me');
+            go(1);
+          };
         };
         const wait = () => {
           put(
@@ -236,8 +253,8 @@ function guide(from) {
           s.setAttribute('aria-label', `Step ${Math.min(n + 1, N)} of ${N}`);
           s.innerHTML = Array.from({length: N}, (_, k) => `<i class="${k <= n ? 'on' : ''}"></i>`).join('');
           $('uBack').style.visibility = n ? '' : 'hidden';
-          $('uSkip').textContent = n < 3 ? (again ? 'Close' : 'Skip') : 'Close';
-          [() => topics(1), () => topics(-1), list, wait][n]();
+          $('uSkip').textContent = n < N ? (again ? 'Close' : 'Skip') : 'Close';
+          [which, () => topics(1), () => topics(-1), list, wait][n]();
         };
         $('uBack').onclick = () => go(step - 1);
         me.redraw = () => {};

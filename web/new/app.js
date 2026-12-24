@@ -1,7 +1,7 @@
 'use strict';
 // The new design. data.js holds the list and saves it, bubbles.js moves things, and this file draws the screens.
 const i = (n, c = '') => `<svg${c ? ` class="${c}"` : ''} aria-hidden="true"><use href="new/icons.svg#${n}"/></svg>`;
-const LOGO = {ig: 'instagram-logo', tt: 'tiktok-logo', x: 'x-logo', th: 'threads-logo'},
+const LOGO = {ig: 'instagram-logo', tt: 'tiktok-logo', x: 'x-logo', th: 'threads-logo', yt: 'youtube-logo'},
   logo = p => i(LOGO[p]);
 const SHORT = {
     'Data & analytics': 'Data',
@@ -207,9 +207,9 @@ function shut() {
 // ---------- Home: what you follow ----------
 let homeField, gapField;
 const platRow = () =>
-  `<div class="plats" role="group" aria-label="Platform"><i class="bead"></i>${[['all', 'squares-four', 'All platforms'], ...Object.entries(PLATFORMS).map(([k, p]) => [k, LOGO[k], p.name])].map(([k, ic, n]) => `<button data-a="plat" data-k="${k}" aria-label="${n}" aria-pressed="${ui.plat === k}">${i(ic)}</button>`).join('')}</div>`;
+  `<div class="plats" role="group" aria-label="Platform"><i class="bead"></i>${[['all', 'squares-four', 'All platforms'], ...apps().map(k => [k, LOGO[k], PLATFORMS[k].name])].map(([k, ic, n]) => `<button data-a="plat" data-k="${k}" aria-label="${n}" aria-pressed="${ui.plat === k}">${i(ic)}</button>`).join('')}</div>`;
 const bead = el => {
-  const at = ['all', 'ig', 'tt', 'x', 'th'].indexOf(ui.plat),
+  const at = ['all', ...apps()].indexOf(ui.plat),
     b = el.querySelector('.bead');
   b.style.translate = `${14 + at * 46}px 0`;
   for (const x of el.querySelectorAll('.plats button')) x.setAttribute('aria-pressed', x.dataset.k === ui.plat);
@@ -233,6 +233,12 @@ function home() {
   $('hBtns').innerHTML = mine
     ? `<button class="round glass" data-a="untopic" aria-label="All topics">${i('x')}</button>`
     : `<button class="round glass" data-a="theme" aria-label="${isDark() ? 'Light mode' : 'Dark mode'}">${i(isDark() ? 'moon' : 'sun')}</button><button class="round glass" data-a="profile" aria-label="Profile">${i(store ? 'user-f' : 'user')}</button>`;
+  // The row shows only the chosen apps, so it is drawn again when they change.
+  const row = el.querySelector('.plats');
+  if (row.dataset.of !== apps().join()) {
+    row.outerHTML = platRow();
+    el.querySelector('.plats').dataset.of = apps().join();
+  }
   bead(el);
   $('hKey').hidden = !l.some(a => a.c > 1);
   homeField.set(mine ? accountNodes(mine) : topicNodes(l), S.tapAt);
@@ -1064,21 +1070,26 @@ const HOW = {
   tt: ['Settings and privacy, Account, then Download your data.', 'Choose JSON and request it.', 'When it is ready, choose the ZIP above.'],
   x: ['Open your profile and tap Following.', 'Take screenshots as you scroll.', 'Choose them all above.'],
   th: ['Open your profile, your followers, then Following.', 'Take screenshots as you scroll.', 'Choose them all above.'],
+  yt: ['Connect with Google, or use a Google Takeout file.'],
 };
 function bring() {
   const p = ui.imp,
     el = $('import'),
     y = el.scrollTop;
   if (el.querySelector('#names')) return;
-  el.innerHTML = `<div class="scroll"><div class="head" style="min-height:0"><h1 class="word">Import</h1></div><div class="pp" role="group" aria-label="Platform">${Object.entries(
-    PLATFORMS,
-  )
+  el.innerHTML = `<div class="scroll"><div class="head" style="min-height:0"><h1 class="word">Import</h1></div><div class="pp" role="group" aria-label="Platform">${apps()
+    .map(k => [k, PLATFORMS[k]])
     .map(([k, x]) => `<button data-a="imp" data-k="${k}" aria-pressed="${k === p}"><span>${logo(k)}</span>${x.name}</button>`)
     .join('')}</div>
-  <div class="tiles"><label class="tile ${p === 'x' ? 'off' : ''}">${i('file-zip')}File<input type="file" id="fFile" multiple accept=".zip,.json,.js,.html,.htm,.csv,.txt" ${p === 'x' ? 'disabled' : ''}></label><label class="tile">${i('images')}Screenshots<input type="file" id="fShots" multiple accept="image/jpeg,image/png,image/webp"></label><button class="tile" data-a="paste">${i('list-plus')}Type</button></div>
-  <p class="q s" style="margin:10px 6px 0">Read on this phone. Files and pictures are never uploaded.</p><div id="found" aria-live="polite"></div>${pend ? '' : `<div class="sec"><h2>In ${PLATFORMS[p].name}</h2><ol class="box">${HOW[p].map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>`}<div class="pad"></div></div>`;
+  ${
+    p === 'yt'
+      ? ytCard() + '<div id="found" aria-live="polite"></div><div class="pad"></div></div>'
+      : `<div class="tiles"><label class="tile ${p === 'x' ? 'off' : ''}">${i('file-zip')}File<input type="file" id="fFile" multiple accept=".zip,.json,.js,.html,.htm,.csv,.txt" ${p === 'x' ? 'disabled' : ''}></label><label class="tile">${i('images')}Screenshots<input type="file" id="fShots" multiple accept="image/jpeg,image/png,image/webp"></label><button class="tile" data-a="paste">${i('list-plus')}Type</button></div>
+  <p class="q s" style="margin:10px 6px 0">Read on this phone. Files and pictures are never uploaded.</p><div id="found" aria-live="polite"></div>${pend ? '' : `<div class="sec"><h2>In ${PLATFORMS[p].name}</h2><ol class="box">${HOW[p].map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>`}<div class="pad"></div></div>`
+  }`;
   el.scrollTop = y;
-  $('fFile').onchange = $('fShots').onchange = e => take(e.target.files);
+  if ($('fShots')) $('fShots').onchange = e => take(e.target.files);
+  $('fFile').onchange = e => take(e.target.files);
   if (pend) plan();
 }
 const tell = (t, busy) => {
