@@ -14,9 +14,11 @@ const pastOf = k =>
     .filter(([x]) => x.startsWith(k + ':') && x !== pastKey(k, prof(k).h || ''))
     .map(x => x[1].h);
 const totalsCard = () =>
-  `<div class="box tots">${Object.entries(PLATFORMS)
-    .map(([k, p]) => {
-      const r = f => readingOf(counts[k], f),
+  `<div class="box tots">${apps()
+    .filter(k => k !== 'yt')
+    .map(k => {
+      const p = PLATFORMS[k],
+        r = f => readingOf(counts[k], f),
         a = r('fans'),
         b = r('fol');
       return `<button data-a="totals" data-k="${k}" aria-label="${p.name}: ${a ? fmt(a.n) + ' followers' : 'followers not set'}, ${b ? fmt(b.n) + ' following' : 'following not set'}">${face(k)}${a || b ? `<b>${a ? fmt(a.n) : '–'}</b><span class="q">followers</span><b>${b ? fmt(b.n) : '–'}</b><span class="q">following</span>` : `<span class="q add">${i('plus-b')}</span>`}</button>`;
@@ -212,7 +214,7 @@ function beforeAfter(p) {
 const baPlats = () =>
   demo
     ? []
-    : Object.keys(PLATFORMS).filter(p => {
+    : apps().filter(p => {
         const x = beforeAfter(p);
         return x.said || x.read;
       });

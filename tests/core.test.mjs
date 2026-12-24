@@ -93,3 +93,18 @@ test('FC-11 edits from two devices join field by field, and this device wins a r
 test('the app and the AI service know the same platforms and topics', async () => { const h = await import('../supabase/functions/ai/handler.js'), c = (await import('../web/core.js')).default; assert.deepEqual(h.TOPICS, c.TOPICS); assert.deepEqual(Object.entries(h.PLATFORMS).map(([k, v]) => [k, ...v]), Object.entries(c.PLATFORMS).map(([k, v]) => [k, v.name, v.max])); });
 test('unpacking stops when a ZIP holds more than it claims', async () => { const c = (await import('../web/core.js')).default, {deflateRawSync} = await import('node:zlib'), big = deflateRawSync(Buffer.alloc(3e6, 32)); assert.ok(big.length < 5000); const open = () => new Blob([big]).stream().pipeThrough(new DecompressionStream('deflate-raw')); assert.equal((await c.textUpTo(open(), {n: 3e6})).length, 3e6); await assert.rejects(c.textUpTo(open(), {n: 1e6}), /far more/); });
 test('the main address and /new/ open the same page', () => { const at = f => readFileSync(new URL('../web/' + f, import.meta.url), 'utf8').replace('<base href="../">', '').replace('<meta name="robots" content="noindex">', '').replace('new/manifest', 'manifest').replace(/\s+/g, ' '); assert.equal(at('index.html'), at('new/index.html')); });
+
+const yid = n => 'UC' + String(n).padStart(20, '0') + '-_', yrow = (n, name) => `${yid(n)},http://www.youtube.com/channel/${yid(n)},${name}`;
+test('YouTube: reads the Takeout list in any language, with commas and quotes in names', () => {
+  const r = readText('subscripciones.csv', '\uFEFFID del canal,URL del canal,T\u00edtulo\r\n' + [yrow(1, 'Plain'), yrow(2, '"Maps, Charts; and more"'), yrow(3, '"The ""Quiet"" Lab"'), yrow(4, '')].join('\r\n') + '\r\n', 'yt');
+  assert.deepEqual(r.fol.map(x => x.n), ['Plain', 'Maps, Charts; and more', 'The "Quiet" Lab', '']); assert.equal(r.fol[0].h, yid(1), 'the ID keeps its capitals'); assert.ok(r.hasFol && !r.hasFans);
+});
+test('YouTube: other files with channel IDs in the same export are not mistaken for subscriptions', () => {
+  for (const t of [`Channel ID,Channel Country\n${yid(1)},TZ`, `Comment ID,Channel ID,Text\nabc,${yid(1)},hello`, `${yid(1)},https://www.youtube.com/channel/${yid(2)},Mismatch`, '']) assert.equal(readText('x.csv', t, 'yt').hasFol, false, t);
+  assert.equal(core.cleanHandle('https://www.youtube.com/channel/' + yid(7), 'yt'), yid(7)); for (const x of ['somebody', '@handle', 'UCshort', 'https://evil.example/channel/' + yid(7)]) assert.equal(core.cleanHandle(x, 'yt'), '', x);
+});
+test('YouTube: a new list updates names, and channels are saved apart from every other app', () => {
+  const m = mapOf([{p: 'yt', h: yid(1), n: 'Old', f: 1, d: 'keep'}, {p: 'yt', h: yid(2), n: 'Gone', f: 1}, A('ig.one')]); applyImport(m, 'yt', mergeReads([readText('s.csv', yrow(1, 'New') + '\n' + yrow(3, 'Third'), 'yt')]), true, 1);
+  assert.deepEqual([...m.values()].map(a => [a.n, a.d]), [['New', 'keep'], ['ig.one', undefined], ['Third', undefined]]);
+  for (let n = 0; n < 300; n++) { const b = core.bucketOf(idOf('yt', yid(n))); assert.ok(b >= 32 && b < 64); for (const p of ['ig', 'tt', 'x', 'th']) assert.ok(core.bucketOf(idOf(p, 'user' + n)) < 32); }
+});

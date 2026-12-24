@@ -246,7 +246,7 @@ const WORD = new Map(Object.entries(WORDS).flatMap(([t, l]) => l.split(' ').map(
     ),
   );
 function wordsOf(a) {
-  const s = a.h + ' ' + (a.n || ''),
+  const s = (a.p === 'yt' ? '' : a.h) + ' ' + (a.n || ''),
     l = s
       .replace(/([a-z])([A-Z])/g, '$1 $2')
       .toLowerCase()
@@ -341,7 +341,7 @@ const loadPicks = () =>
     .catch(() => {});
 function officials(t) {
   const no = new Set([...(taste.no || []), ...sugs.map(s => (s.p + ':' + s.h).toLowerCase())]),
-    want = ui.plat === 'all' ? ['ig', 'tt', 'x', 'th'] : [ui.plat],
+    want = ui.plat === 'all' ? apps() : [ui.plat],
     out = [];
   for (const x of picks)
     if (x.t.includes(t)) {

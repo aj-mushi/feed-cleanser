@@ -44,11 +44,15 @@ class Cloud:
 def bucket(i):
     n = 7
     for c in i: n = (n * 31 + ord(c)) & 0xffffffff
-    return n % 32
+    return n % 32 + (32 if i.startswith('yt:') else 0)
 def workspace(rows, **me):
-    d = {'a%d' % i: {'rows': []} for i in range(32)}
+    d = {'a%d' % i: {'rows': []} for i in range(64)}
     for a in rows: d['a%d' % bucket(a['p'] + ':' + a['h'].lower())]['rows'].append(a)
     d['me'] = {'taste': {'w': {'AI': 1, 'Technology': 1, 'Gossip': -1}, 'custom': []}, 'counts': {}, 'sugs': [], 'demo': False, 'look': {'name': '', 'theme': 'light'}, 'points': [{'id': 'p0', 'at': int(time.time() * 1000), 'why': 'x', 'n': 0, 'parts': 0}], 'skip': [], **me}; return d
+def open_tab(g, k):
+    # + opens a fan of the chosen apps. Here the first one is tapped; the platform row on Import then switches.
+    g.click(f'#tabs [data-k={k}]')
+    if k == 'import': g.wait_for_timeout(700); g.locator('.fan [data-fan]').first.click(); g.wait_for_timeout(300)
 R = []
 def check(task, what, want, got): R.append((task, what, want, got, want == got)); print(('PASS ' if want == got else 'FAIL ') + task, what, '' if want == got else f'\n   expected {want!r}\n   actual   {got!r}')
 igrow = lambda h: {'title': '', 'string_list_data': [{'href': 'https://www.instagram.com/' + h, 'value': h, 'timestamp': 1}]}

@@ -10,7 +10,7 @@ with sync_playwright() as p:
         g.on('pageerror', lambda e: errs.append(str(e))); g.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'websocket' not in m.text.lower() else None)
         g.route('**/config.js', lambda r: r.fulfill(content_type='text/javascript', body="window.FEED_CLEANSER={url:'https://demo.supabase.co',key:'k'}")); g.route('https://demo.supabase.co/**', cloud)
         g.goto(URL + 'new/'); g.wait_for_timeout(700); g.fill('#gEmail', 'sample@example.com'); g.click('#gSend'); g.wait_for_timeout(250); g.fill('#gDigits', '123456'); g.click('#gCheck'); g.wait_for_timeout(1900); return g
-    tab = lambda g, k: (g.click(f'#tabs [data-k={k}]'), g.wait_for_timeout(700)); tx = lambda g, s: ' '.join(g.inner_text(s).split())
+    tab = lambda g, k: (open_tab(g, k), g.wait_for_timeout(700)); tx = lambda g, s: ' '.join(g.inner_text(s).split())
     tap = lambda g, s, ms=600: (g.locator(s).locator('visible=true').first.click(), g.wait_for_timeout(ms))
     def shot(g, n):
         if SHOTS: g.wait_for_timeout(700); g.screenshot(path=f'{SHOTS}/{n}.png')

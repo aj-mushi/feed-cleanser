@@ -57,11 +57,21 @@ let undo = null,
   loaded = false;
 const dials = {}; // Only here because the copied code resets dials.order.
 const topicsAll = () => [...new Set([...TOPICS, ...taste.custom])];
-const following = (p = ui.plat) => [...acc.values()].filter(a => a.f && (p === 'all' || a.p === p));
+// "All" means the apps this person chose. A list for an app they took away stays saved, out of sight.
+const seen = (p = ui.plat) => {
+  const on = p === 'all' && shownApps();
+  return a => (on ? on.has(a.p) : a.p === p);
+};
+const following = (p = ui.plat) => {
+  const ok = seen(p);
+  return [...acc.values()].filter(a => a.f && ok(a));
+};
 const J = a => judge(a, taste.w, taste.rules),
   T = l => tally(l, taste.w, taste.rules),
   bulk = a => canBulk(a, taste.w, taste.rules);
-const nameOf = a => a.n || a.h;
+const nameOf = a => a.n || (a.p === 'yt' ? 'YouTube channel' : a.h);
+// What goes under a name. A YouTube channel has an ID in place of a username, which says nothing to anybody.
+const underOf = a => (a.p === 'yt' ? 'YouTube' : a.h);
 // ---------- Saving: private to each person who opens the app ----------
 const dirty = new Set(),
   lastSaved = {};
@@ -207,7 +217,7 @@ function applyBackup(b) {
     ...(b.taste?.profiles && {profiles: b.taste.profiles}),
     ...(b.taste?.past && {past: b.taste.past}),
     ...Object.fromEntries(
-      ['act', 'recs', 'no', 'log', 'rem', 'hi', 'mix', 'days', 'okAsk', 'tips'].filter(k => b.taste?.[k]).map(k => [k, b.taste[k]]),
+      ['act', 'recs', 'no', 'log', 'rem', 'hi', 'mix', 'days', 'okAsk', 'tips', 'apps'].filter(k => b.taste?.[k]).map(k => [k, b.taste[k]]),
     ),
   };
   counts = b.counts || {};
@@ -295,11 +305,12 @@ function groupOf(a) {
 const rank = {off: 0, unsure: 1, neutral: 2, unread: 3, fits: 4, person: 5, kept: 6, gone: 7};
 // Everything on the Clean page comes from these, after the platform filter: headings, tabs, counts, search, queue and bulk actions.
 const groups = (p = ui.plat) => {
-  const l = following(p);
+  const l = following(p),
+    ok = seen(p);
   return {
     decide: l.filter(a => !a.pr && !['keep', 'queue', 'done'].includes(a.d)),
     queue: l.filter(a => a.d === 'queue'),
-    done: [...acc.values()].filter(a => a.d === 'done' && (p === 'all' || a.p === p)),
+    done: [...acc.values()].filter(a => a.d === 'done' && ok(a)),
     kept: l.filter(a => a.pr || a.d === 'keep'),
   };
 };

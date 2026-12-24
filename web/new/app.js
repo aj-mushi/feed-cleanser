@@ -1,7 +1,7 @@
 'use strict';
 // The new design. data.js holds the list and saves it, bubbles.js moves things, and this file draws the screens.
 const i = (n, c = '') => `<svg${c ? ` class="${c}"` : ''} aria-hidden="true"><use href="new/icons.svg#${n}"/></svg>`;
-const LOGO = {ig: 'instagram-logo', tt: 'tiktok-logo', x: 'x-logo', th: 'threads-logo'},
+const LOGO = {ig: 'instagram-logo', tt: 'tiktok-logo', x: 'x-logo', th: 'threads-logo', yt: 'youtube-logo'},
   logo = p => i(LOGO[p]);
 const SHORT = {
     'Data & analytics': 'Data',
@@ -74,6 +74,8 @@ function go(v) {
   tab({mix: 'home', follow: 'discover'}[v] || v);
 }
 function render() {
+  // An app that was taken away, here or on another device, is no longer the one being looked at.
+  if (ui.plat !== 'all' && !apps().includes(ui.plat)) ui.plat = 'all';
   ({home, clean, discover, insights, import: bring})[S.tab]();
   tabs();
   showSaved();
@@ -207,9 +209,9 @@ function shut() {
 // ---------- Home: what you follow ----------
 let homeField, gapField;
 const platRow = () =>
-  `<div class="plats" role="group" aria-label="Platform"><i class="bead"></i>${[['all', 'squares-four', 'All platforms'], ...Object.entries(PLATFORMS).map(([k, p]) => [k, LOGO[k], p.name])].map(([k, ic, n]) => `<button data-a="plat" data-k="${k}" aria-label="${n}" aria-pressed="${ui.plat === k}">${i(ic)}</button>`).join('')}</div>`;
+  `<div class="plats" role="group" aria-label="Platform"><i class="bead"></i>${[['all', 'squares-four', 'All platforms'], ...apps().map(k => [k, LOGO[k], PLATFORMS[k].name])].map(([k, ic, n]) => `<button data-a="plat" data-k="${k}" aria-label="${n}" aria-pressed="${ui.plat === k}">${i(ic)}</button>`).join('')}</div>`;
 const bead = el => {
-  const at = ['all', 'ig', 'tt', 'x', 'th'].indexOf(ui.plat),
+  const at = ['all', ...apps()].indexOf(ui.plat),
     b = el.querySelector('.bead');
   b.style.translate = `${14 + at * 46}px 0`;
   for (const x of el.querySelectorAll('.plats button')) x.setAttribute('aria-pressed', x.dataset.k === ui.plat);
@@ -233,6 +235,12 @@ function home() {
   $('hBtns').innerHTML = mine
     ? `<button class="round glass" data-a="untopic" aria-label="All topics">${i('x')}</button>`
     : `<button class="round glass" data-a="theme" aria-label="${isDark() ? 'Light mode' : 'Dark mode'}">${i(isDark() ? 'moon' : 'sun')}</button><button class="round glass" data-a="profile" aria-label="Profile">${i(store ? 'user-f' : 'user')}</button>`;
+  // The row shows only the chosen apps, so it is drawn again when they change.
+  const row = el.querySelector('.plats');
+  if (row.dataset.of !== apps().join()) {
+    row.outerHTML = platRow();
+    el.querySelector('.plats').dataset.of = apps().join();
+  }
   bead(el);
   $('hKey').hidden = !l.some(a => a.c > 1);
   homeField.set(mine ? accountNodes(mine) : topicNodes(l), S.tapAt);
@@ -322,7 +330,7 @@ const readAsk = () => {
 
 // ---------- Clean ----------
 const row = (a, side) =>
-  `<div class="item" data-id="${esc(idOf(a.p, a.h))}">${S.sel && side ? `<button class="tick" data-a="tick" aria-pressed="${S.sel.has(idOf(a.p, a.h))}" aria-label="Select ${esc(nameOf(a))}">${i('check-b')}</button>` : mark(a)}<button class="t" data-a="open" style="text-align:left"><b>${esc(nameOf(a))}</b><span class="q">${logo(a.p)}${esc(a.h)}${quiet(a) ? ' · quiet' : a.e ? ` · ${fmt(a.e.n)} ♥` : ''}</span></button>${S.sel ? '' : side}</div>`;
+  `<div class="item" data-id="${esc(idOf(a.p, a.h))}">${S.sel && side ? `<button class="tick" data-a="tick" aria-pressed="${S.sel.has(idOf(a.p, a.h))}" aria-label="Select ${esc(nameOf(a))}">${i('check-b')}</button>` : mark(a)}<button class="t" data-a="open" style="text-align:left"><b>${esc(nameOf(a))}</b><span class="q">${logo(a.p)}${esc(underOf(a))}${quiet(a) ? ' · quiet' : a.e ? ` · ${fmt(a.e.n)} ♥` : ''}</span></button>${S.sel ? '' : side}</div>`;
 const PILES = {
   review: ['cards', 'To review', 'Review'],
   queue: ['user-minus', 'To unfollow', 'Queue'],
@@ -335,8 +343,8 @@ function clean() {
   const g = groups(),
     rev = pendingList().map(id => acc.get(id)),
     L = {review: rev, queue: g.queue, done: g.done, kept: g.kept},
-    every = S.q ? [...acc.values()].filter(a => a.f && (ui.plat === 'all' || a.p === ui.plat)) : L[S.pile],
-    l = S.q ? every.filter(a => (a.h + ' ' + (a.n || '') + ' ' + (a.t || []).join(' ')).toLowerCase().includes(S.q)) : every,
+    every = S.q ? following() : L[S.pile],
+    l = S.q ? every.filter(a => (underOf(a) + ' ' + (a.n || '') + ' ' + (a.t || []).join(' ')).toLowerCase().includes(S.q)) : every,
     c = $('clean');
   S.list = l;
   const side = {
@@ -534,7 +542,7 @@ function cleanCard(a) {
   if (!a) return '';
   const j = J(a),
     sure = evidenceOf(a);
-  return `<div class="face ${j.v === 'off' ? '' : 'calm'}">${art(a)}<div class="low"><h2>${esc(nameOf(a))}</h2><span class="at">${logo(a.p)}${esc(a.h)}${a.b ? ' · follows you' : ''}</span>${because(a) ? `<p class="because">${esc(because(a))}</p>` : ''}${a.y ? `<p>${esc(a.y)}</p>` : ''}<p class="src">${esc(proofOf(a))}</p><div class="chips">${(a.t || []).map(t => `<span class="chip">${taste.w[t] < 0 ? i('arrow-down-b') : taste.w[t] > 0 ? i('arrow-up-b') : ''}${esc(t)}</span>`).join('')}${a.s === 'wiki' ? `<span class="chip">${i('shield-check')}${esc(a.w || 'Official')}</span>` : ''}${reacts(a) ? `<span class="chip">${i('heart')}${esc(reacts(a))}</span>` : ''}${sure === 'hint' ? '' : j.v === 'unsure' && !a.t?.length ? `<span class="chip">${i('question')}Unclear</span>` : ''}</div></div></div>`;
+  return `<div class="face ${j.v === 'off' ? '' : 'calm'}">${art(a)}<div class="low"><h2>${esc(nameOf(a))}</h2><span class="at">${logo(a.p)}${esc(underOf(a))}${a.b ? ' · follows you' : ''}</span>${because(a) ? `<p class="because">${esc(because(a))}</p>` : ''}${a.y ? `<p>${esc(a.y)}</p>` : ''}<p class="src">${esc(proofOf(a))}</p><div class="chips">${(a.t || []).map(t => `<span class="chip">${taste.w[t] < 0 ? i('arrow-down-b') : taste.w[t] > 0 ? i('arrow-up-b') : ''}${esc(t)}</span>`).join('')}${a.s === 'wiki' ? `<span class="chip">${i('shield-check')}${esc(a.w || 'Official')}</span>` : ''}${reacts(a) ? `<span class="chip">${i('heart')}${esc(reacts(a))}</span>` : ''}${sure === 'hint' ? '' : j.v === 'unsure' && !a.t?.length ? `<span class="chip">${i('question')}Unclear</span>` : ''}</div></div></div>`;
 }
 function fin(el, r) {
   const n = k => Object.values(r.res).filter(x => x === k).length,
@@ -653,7 +661,7 @@ function discover() {
 }
 // One topic, or one request in the person's own words.
 function gap(t, from, ask = '') {
-  const st = {p: ui.plat === 'all' ? 'ig' : ui.plat, busy: false, note: ''};
+  const st = {p: [ui.plat, ...apps()].find(p => p !== 'all' && p !== 'yt') || '', busy: false, note: ''};
   let deck = null,
     mine = ask ? [] : null;
   const list = () => {
@@ -666,7 +674,7 @@ function gap(t, from, ask = '') {
       name: 'gap',
       draw(el) {
         const level = () => gaps().find(x => x.t === t) || {n: 0, full: 0};
-        el.innerHTML = `<div class="ptop"><div class="topicbar mid">${ask ? `<h1>${esc(ask)}</h1>` : `<div class="tank" id="tank" aria-hidden="true"><span class="liq"><i></i><i></i></span><b></b></div><div><h1>${esc(short(t))}</h1><p class="q s" id="tankN"></p></div>`}</div>${ask ? '' : `<button class="round glass" id="gFind" aria-label="Find more with the AI">${i('sparkle')}</button>`}<button class="round glass" data-a="shutpanel" aria-label="Close">${i('x')}</button></div><div class="stage"></div>`;
+        el.innerHTML = `<div class="ptop"><div class="topicbar mid">${ask ? `<h1>${esc(ask)}</h1>` : `<div class="tank" id="tank" aria-hidden="true"><span class="liq"><i></i><i></i></span><b></b></div><div><h1>${esc(short(t))}</h1><p class="q s" id="tankN"></p></div>`}</div>${ask ? '' : `<button class="round glass" id="gFind" aria-label="Find more with the AI" ${st.p ? '' : 'hidden'}>${i('sparkle')}</button>`}<button class="round glass" data-a="shutpanel" aria-label="Close">${i('x')}</button></div><div class="stage"></div>`;
         const tank = () => {
           if (ask) return;
           const {n, full} = level();
@@ -676,18 +684,22 @@ function gap(t, from, ask = '') {
         };
         const stage = el.querySelector('.stage');
         const finder = () => {
-          const fansLeft = ask ? 0 : [...acc.values()].filter(a => a.b && !a.f && !a.c).length,
-            back = ask ? [] : [...acc.values()].filter(a => a.b && !a.f && a.t?.includes(t) && J(a).v === 'fits').slice(0, 20);
+          const fansLeft = ask ? 0 : [...acc.values()].filter(a => a.b && apps().includes(a.p) && !a.f && !a.c).length,
+            back = ask
+              ? []
+              : [...acc.values()].filter(a => a.b && apps().includes(a.p) && !a.f && a.t?.includes(t) && J(a).v === 'fits').slice(0, 20);
           stage.innerHTML = `<div style="flex:1;overflow:auto;display:flex;flex-direction:column;gap:18px;justify-content:center;padding-block:16px">${
             st.busy
               ? `<div class="empty"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><b>Looking</b></div>`
-              : `<div class="empty" style="padding-block:8px">${i(st.note ? 'check' : 'compass')}<b>${st.note ? esc(st.note) : 'Find more accounts'}</b></div><div class="pp" role="group" aria-label="Platform">${Object.entries(
-                  PLATFORMS,
-                )
-                  .map(([k, p]) => `<button data-p="${k}" aria-pressed="${k === st.p}"><span>${logo(k)}</span>${p.name}</button>`)
-                  .join(
-                    '',
-                  )}</div>${sample ? `<button class="cta" data-f>${i('sparkle-b')}Find</button><p class="q s" style="text-align:center">Groq, the AI service, gets your topics, this platform, earlier suggestions${loved(t).length ? ` and ${loved(t).length} public ${loved(t).length === 1 ? 'account' : 'accounts'} you react to most` : ''}. Not your list.</p>` : `<button class="cta" data-a="signin">Sign in to find real accounts</button>`}`
+              : !st.p
+                ? `<div class="empty">${i('youtube-logo')}<b>No YouTube suggestions yet</b><p class="q s">Add another app from the + button to find accounts there.</p></div>`
+                : `<div class="empty" style="padding-block:8px">${i(st.note ? 'check' : 'compass')}<b>${st.note ? esc(st.note) : 'Find more accounts'}</b></div><div class="pp" role="group" aria-label="Platform">${apps()
+                    .filter(k => k !== 'yt')
+                    .map(k => [k, PLATFORMS[k]])
+                    .map(([k, p]) => `<button data-p="${k}" aria-pressed="${k === st.p}"><span>${logo(k)}</span>${p.name}</button>`)
+                    .join(
+                      '',
+                    )}</div>${sample ? `<button class="cta" data-f>${i('sparkle-b')}Find</button><p class="q s" style="text-align:center">Groq, the AI service, gets your topics, this platform, earlier suggestions${loved(t).length ? ` and ${loved(t).length} public ${loved(t).length === 1 ? 'account' : 'accounts'} you react to most` : ''}. Not your list.</p>` : `<button class="cta" data-a="signin">Sign in to find real accounts</button>`}`
           }
       ${back.length ? `<div class="sec" style="margin:0"><h2>Already follow you</h2><div class="box">${back.map(a => row(a, `<button class="round" data-a="visit" data-k="follow" aria-label="Open profile" style="color:var(--tint)">${i('arrow-up-right-b')}</button>`)).join('')}</div></div>` : ''}${sample && fansLeft ? `<button class="link" data-a="readfans">Read ${plural(fansLeft, 'follower')} for this</button>` : ''}</div>`;
         };
@@ -774,7 +786,7 @@ function gap(t, from, ask = '') {
             } else if (list().length) cards();
           };
         tank();
-        list().length ? cards() : ask && taste.okAsk && sample ? find() : finder();
+        list().length ? cards() : ask && taste.okAsk && sample && st.p ? find() : finder();
       },
     },
     from,
@@ -873,7 +885,7 @@ function askBack() {
   if (!a || Date.now() - w.at > 36e5) return;
   const un = w.what === 'unfollow';
   sheet(
-    `<div class="who"><span class="av off" aria-hidden="true">${initials(a)}</span><div><h2 id="dlgT">${un ? 'Unfollowed?' : 'Following now?'}</h2><span class="at">${logo(a.p)}${esc(a.h)}</span></div></div><div class="two"><button class="cta plain" data-a="shut">Not yet</button><button class="cta" data-a="${un ? 'didunfollow' : 'didfollow'}">${i('check-b')}Yes</button></div>${w.id.startsWith('s:') ? `<button class="link" data-a="notfound">${i('link-break')}This account does not exist</button>` : ''}`,
+    `<div class="who"><span class="av off" aria-hidden="true">${initials(a)}</span><div><h2 id="dlgT">${un ? (a.p === 'yt' ? 'Unsubscribed?' : 'Unfollowed?') : 'Following now?'}</h2><span class="at">${logo(a.p)}${esc(underOf(a))}</span></div></div><div class="two"><button class="cta plain" data-a="shut">Not yet</button><button class="cta" data-a="${un ? 'didunfollow' : 'didfollow'}">${i('check-b')}Yes</button></div>${w.id.startsWith('s:') ? `<button class="link" data-a="notfound">${i('link-break')}This account does not exist</button>` : ''}`,
     {id: w.id},
   );
 }
@@ -1020,7 +1032,7 @@ function accountSheet(id) {
     person = a.k === 'person',
     real = !demoRows.has(a);
   sheet(
-    `<div class="who"><span class="av ${j.v === 'off' ? 'off' : ''}" aria-hidden="true">${initials(a)}</span><div style="flex:1"><h2 id="dlgT">${esc(nameOf(a))}</h2><span class="at">${logo(a.p)}${esc(a.h)}${a.b ? ' · follows you' : ''}</span></div>${real ? `<a class="round glass" href="${esc(url(a))}" target="_blank" rel="noopener noreferrer" aria-label="Open profile">${i('arrow-up-right-b')}</a>` : ''}</div>
+    `<div class="who"><span class="av ${j.v === 'off' ? 'off' : ''}" aria-hidden="true">${initials(a)}</span><div style="flex:1"><h2 id="dlgT">${esc(nameOf(a))}</h2><span class="at">${logo(a.p)}${esc(underOf(a))}${a.b ? ' · follows you' : ''}</span></div>${real ? `<a class="round glass" href="${esc(url(a))}" target="_blank" rel="noopener noreferrer" aria-label="Open profile">${i('arrow-up-right-b')}</a>` : ''}</div>
   ${a.y ? `<p>${esc(a.y)}</p>` : ''}<p class="q s">${esc(j.why)}${person || j.v === 'gone' ? '' : ' ' + esc(proofOf(a)) + '.'}${reacts(a) ? ' ' + esc(reacts(a)) + '.' : ''}</p>
   ${
     a.f
@@ -1064,21 +1076,27 @@ const HOW = {
   tt: ['Settings and privacy, Account, then Download your data.', 'Choose JSON and request it.', 'When it is ready, choose the ZIP above.'],
   x: ['Open your profile and tap Following.', 'Take screenshots as you scroll.', 'Choose them all above.'],
   th: ['Open your profile, your followers, then Following.', 'Take screenshots as you scroll.', 'Choose them all above.'],
+  yt: [
+    'Open Google Takeout and choose only YouTube.',
+    'Under All YouTube data, choose only subscriptions, then create the export.',
+    'When it is ready, choose the ZIP above.',
+  ],
 };
 function bring() {
+  if (!apps().includes(ui.imp)) ui.imp = apps()[0];
   const p = ui.imp,
+    yt = p === 'yt',
     el = $('import'),
     y = el.scrollTop;
   if (el.querySelector('#names')) return;
-  el.innerHTML = `<div class="scroll"><div class="head" style="min-height:0"><h1 class="word">Import</h1></div><div class="pp" role="group" aria-label="Platform">${Object.entries(
-    PLATFORMS,
-  )
-    .map(([k, x]) => `<button data-a="imp" data-k="${k}" aria-pressed="${k === p}"><span>${logo(k)}</span>${x.name}</button>`)
+  el.innerHTML = `<div class="scroll"><div class="head" style="min-height:0"><h1 class="word">Import</h1><div class="pair"><button class="round glass" data-a="apps" aria-label="Add or remove apps">${i('squares-four')}</button></div></div><div class="pp" role="group" aria-label="Platform">${apps()
+    .map(k => `<button data-a="imp" data-k="${k}" aria-pressed="${k === p}"><span>${logo(k)}</span>${PLATFORMS[k].name}</button>`)
     .join('')}</div>
-  <div class="tiles"><label class="tile ${p === 'x' ? 'off' : ''}">${i('file-zip')}File<input type="file" id="fFile" multiple accept=".zip,.json,.js,.html,.htm,.csv,.txt" ${p === 'x' ? 'disabled' : ''}></label><label class="tile">${i('images')}Screenshots<input type="file" id="fShots" multiple accept="image/jpeg,image/png,image/webp"></label><button class="tile" data-a="paste">${i('list-plus')}Type</button></div>
-  <p class="q s" style="margin:10px 6px 0">Read on this phone. Files and pictures are never uploaded.</p><div id="found" aria-live="polite"></div>${pend ? '' : `<div class="sec"><h2>In ${PLATFORMS[p].name}</h2><ol class="box">${HOW[p].map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>`}<div class="pad"></div></div>`;
+  <div class="tiles ${yt ? 'one' : ''}"><label class="tile ${p === 'x' ? 'off' : ''}">${i('file-zip')}${yt ? 'Google Takeout file' : 'File'}<input type="file" id="fFile" multiple accept="${yt ? '.zip,.csv' : '.zip,.json,.js,.html,.htm,.csv,.txt'}" ${p === 'x' ? 'disabled' : ''}></label>${yt ? '' : `<label class="tile">${i('images')}Screenshots<input type="file" id="fShots" multiple accept="image/jpeg,image/png,image/webp"></label><button class="tile" data-a="paste">${i('list-plus')}Type</button>`}</div>
+  <p class="q s" style="margin:10px 6px 0">Read on this phone. Files and pictures are never uploaded.</p><div id="found" aria-live="polite"></div>${pend ? '' : `<div class="sec"><h2>${yt ? 'Get the file' : `In ${PLATFORMS[p].name}`}</h2><ol class="box">${HOW[p].map(x => `<li>${esc(x)}</li>`).join('')}</ol>${yt ? `<a class="cta plain" style="margin-top:12px" href="${ASK.yt}" target="_blank" rel="noopener noreferrer">${i('arrow-up-right')}Open Google Takeout</a>` : ''}</div>`}<div class="pad"></div></div>`;
   el.scrollTop = y;
-  $('fFile').onchange = $('fShots').onchange = e => take(e.target.files);
+  $('fFile').onchange = e => take(e.target.files);
+  if (!yt) $('fShots').onchange = e => take(e.target.files);
   if (pend) plan();
 }
 const tell = (t, busy) => {
@@ -1120,7 +1138,12 @@ async function take(files) {
       return names(o.handles, o.counts, 'Check the usernames', 'Reading pictures makes mistakes. Fix any here.');
     }
     const r = mergeReads(parts);
-    if (!r.fol.size && !r.fans.size && !act.n && !act.close.size) throw Error('No usernames found. Check the platform above.');
+    if (!r.fol.size && !r.fans.size && !act.n && !act.close.size)
+      throw Error(
+        p === 'yt'
+          ? 'No subscriptions in that file. Choose the ZIP from Google Takeout as it is.'
+          : 'No usernames found. Check the platform above.',
+      );
     r.hasFol = !!r.fol.size;
     r.hasFans = !!r.fans.size;
     pend = {r, p, c: null, whole: true, act: act.n || act.close.size ? act : null};
@@ -1226,7 +1249,7 @@ function profile() {
   ${slide(['light', 'auto', 'dark'], look.theme, 'mode', k => `aria-label="${{light: 'Light', auto: 'Match my phone', dark: 'Dark'}[k]}">${i({light: 'sun', auto: 'circle-half', dark: 'moon'}[k])}`).replace('class="seg"', 'class="seg" style="margin:0"')}
   ${store ? totalsCard() : ''}
   <div data-keep role="group" aria-label="Language">${slide(Object.keys(LANGS), lang, 'lang', k => `>${LANGS[k]}`).replace('class="seg"', 'class="seg" style="margin:0"')}</div>${lang === 'en' ? '' : '<p class="q s" style="margin:-6px 6px 0">Draft translation. Tell us what sounds wrong.</p>'}
-  <div class="box"><label class="sumrow" style="min-height:54px">${i('shield-check')}Protect people who follow you<input type="checkbox" class="sw" id="rule" ${taste.rules?.back ? 'checked' : ''}></label>${u ? `<button class="sumrow" data-a="lock" style="width:100%;min-height:54px">${i('lock-simple')}App lock<b>${FC_LOCK.on() ? 'On' : 'Off'}</b></button>` : ''}</div>
+  <div class="box"><label class="sumrow" style="min-height:54px">${i('shield-check')}Protect people who follow you<input type="checkbox" class="sw" id="rule" ${taste.rules?.back ? 'checked' : ''}></label><button class="sumrow" data-a="apps" style="width:100%;min-height:54px">${i('squares-four')}Your apps<b>${apps().length}</b></button>${u ? `<button class="sumrow" data-a="lock" style="width:100%;min-height:54px">${i('lock-simple')}App lock<b>${FC_LOCK.on() ? 'On' : 'Off'}</b></button>` : ''}</div>
   ${store && !demo ? `<div class="box">${points.map(p => `<div class="item"><span class="av">${i('clock-counter-clockwise')}</span><span class="t"><b>${day(p.at)}</b><span class="q">${esc(tr(p.why))}, ${fmt(p.n)}</span></span><button class="round" data-a="askpoint" data-k="${esc(p.id)}" aria-label="Restore ${day(p.at)}">${i('arrow-counter-clockwise')}</button></div>`).join('')}<button class="sumrow" data-a="point" style="width:100%;min-height:54px;color:var(--tint);font-weight:500">${i('bookmark-simple')}Save a restore point</button></div>` : ''}
   <div class="tools"><button class="act" data-a="guide">${i('compass')}Set up</button><button class="act" data-a="remind" aria-pressed="${!!taste.rem}">${i('calendar-plus')}Reminder</button></div>
   <div class="tools"><button class="act" data-a="backup">${i('arrow-down')}Download</button><label class="act">${i('arrow-up')}Restore<input type="file" id="fBack" accept=".json"></label><button class="act" data-a="wipeask">${i('trash')}Delete</button></div>
@@ -1369,6 +1392,7 @@ const A = {
     for (const b of s.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.k === k);
   },
   profile,
+  apps: () => appsSheet(),
   lock: () => lockSheet(),
   lockset: async () => {
     if (await FC_LOCK.choose()) lockSheet();
@@ -1438,7 +1462,7 @@ const A = {
       await checkRecords();
     } catch {}
     render();
-    readAccounts([...acc.values()].filter(a => a.b && !a.f && !a.c));
+    readAccounts([...acc.values()].filter(a => a.b && apps().includes(a.p) && !a.f && !a.c));
   },
   stop: () => reading?.ctl.abort(),
   start: (k, el) => session('list', centre(el)),
