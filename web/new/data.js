@@ -55,6 +55,8 @@ let undo = null,
   store = null,
   reading = null,
   loaded = false;
+// YouTube decisions waiting for their channels: code -> {b: which saved part, row}.
+const held = new Map();
 const dials = {}; // Only here because the copied code resets dials.order.
 const topicsAll = () => [...new Set([...TOPICS, ...taste.custom])];
 // "All" means the apps this person chose. A list for an app they took away stays saved, out of sight.
@@ -92,6 +94,7 @@ function bodyOf(k) {
   const n = +k.slice(1),
     rows = [];
   for (const [id, a] of acc) if (bucketOf(id) === n) rows.push(a);
+  for (const k of held.values()) if (k.b === n) rows.push(k.row);
   return {rows};
 }
 async function flush() {
@@ -163,8 +166,10 @@ function adopt(k, c) {
   }
   if (demo) return;
   for (const id of [...acc.keys()]) if (bucketOf(id) === n) acc.delete(id);
+  for (const [x, k] of held) if (k.b === n) held.delete(x);
   for (const a of rows)
-    if (a && PLATFORMS[a.p] && typeof a.h === 'string') {
+    if (a?.p === 'yt' && typeof a.x === 'string' && a.h == null) held.set(a.x, {b: n, row: a});
+    else if (a && PLATFORMS[a.p] && typeof a.h === 'string') {
       applyDirectory(a);
       acc.set(idOf(a.p, a.h), a);
     }
@@ -190,10 +195,18 @@ function loadDocs(docs) {
 // ---------- Restore points: automatic copies, newest three ----------
 const vault = i => store.doc('vault').collection('parts').doc(i),
   PART = 60000;
-const packed = () => ({app: 'feed-cleanser', v: 10, taste, counts, sugs, accounts: demo ? [] : [...acc.values()]});
+const packed = (all = true) => ({
+  app: 'feed-cleanser',
+  v: 10,
+  taste,
+  counts,
+  sugs,
+  accounts: demo ? [] : [...acc.values()].filter(a => all || !a.via),
+});
 async function keepPoint(why) {
   if (demo || !store || !loaded) return false;
-  const text = JSON.stringify(packed()),
+  // Channels loaded from Google may not be kept beyond 30 days, so a restore point leaves them out, and going back leaves them alone.
+  const text = JSON.stringify(packed(false)),
     at = Date.now(),
     n = Math.ceil(text.length / PART),
     p = {id: 'p' + at, at, why, n: acc.size, parts: n};
@@ -222,11 +235,12 @@ function applyBackup(b) {
   };
   counts = b.counts || {};
   sugs = b.sugs || [];
-  const rows = b.accounts.filter(a => PLATFORMS[a?.p] && cleanHandle(a.h, a.p));
+  const rows = b.accounts.filter(a => PLATFORMS[a?.p] && cleanHandle(a.h, a.p)),
+    stay = demo ? [] : [...acc.values()].filter(a => a.via);
   if (rows.length) {
     demo = false;
     for (const a of rows) applyDirectory(a);
-    acc = new Map(rows.map(a => [idOf(a.p, a.h), a]));
+    acc = new Map([...rows, ...stay].map(a => [idOf(a.p, a.h), a]));
   }
   dials.order = null;
   touch('me', ...(demo ? [] : Array.from({length: BUCKETS}, (_, i) => 'a' + i)));

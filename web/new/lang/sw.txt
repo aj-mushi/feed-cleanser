@@ -684,3 +684,37 @@ No subscriptions in this ZIP. In Google Takeout, choose YouTube, then subscripti
 Apps | Programu
 Facebook | Facebook
 YouTube | YouTube
+
+# Connect YouTube
+Connect YouTube | Unganisha YouTube
+YouTube is connected | YouTube imeunganishwa
+Your subscriptions load by themselves. Google asks you first. | Chaneli ulizojiunga zinapakiwa zenyewe. Google itakuuliza kwanza.
+Loaded *. Refresh before * to keep the names. | Ilipakiwa *. Burudisha kabla ya * ili kubakiza majina.
+Your channel names were removed after 30 days, as YouTube asks. Your decisions are kept. Refresh to bring the names back. | Majina ya chaneli zako yaliondolewa baada ya siku 30, kama YouTube inavyotaka. Maamuzi yako yamehifadhiwa. Burudisha ili kurudisha majina.
+Refresh with Google | Burudisha kwa Google
+Refresh YouTube | Burudisha YouTube
+Disconnect | Tenganisha
+Disconnect YouTube? | Tenganisha YouTube?
+Disconnected | Imetenganishwa
+Can see the channels you subscribe to | Inaweza kuona chaneli ulizojiunga
+Cannot subscribe, unsubscribe, post or comment | Haiwezi kujiunga, kujiondoa, kuchapisha au kutoa maoni
+Never sees your Google password | Haioni kamwe nenosiri lako la Google
+By connecting you agree to the | Ukiunganisha unakubali
+YouTube Terms of Service | Masharti ya Huduma ya YouTube
+What is kept, and for how long | Kinachohifadhiwa, na kwa muda gani
+Or use a file | Au tumia faili
+The channels loaded from Google, and what you decided about them, are deleted from here now. Channels from a file stay. Your subscriptions on YouTube do not change. | Chaneli zilizopakiwa kutoka Google, na ulichoamua juu yake, vinafutwa hapa sasa. Chaneli za kwenye faili zinabaki. Usajili wako YouTube haubadiliki.
+To also remove Feed Cleanser from your Google account, open your Google permissions and choose Feed Cleanser. If you sign in here with Google, that asks you again next time. | Ili pia kuondoa Feed Cleanser kwenye akaunti yako ya Google, fungua ruhusa zako za Google na uchague Feed Cleanser. Kama unaingia hapa kwa Google, utaulizwa tena wakati ujao.
+Google permissions | Ruhusa za Google
+Loading your channels | Inapakia chaneli zako
+# channels so far | Chaneli # hadi sasa
+This browser does not allow it. Use a file instead. | Kivinjari hiki hakiruhusu. Tumia faili badala yake.
+You did not allow it, so nothing was loaded. | Hukuruhusu, kwa hiyo hakuna kilichopakiwa.
+That took too long or was started somewhere else. Try again. | Ilichukua muda mrefu au ilianzishwa mahali pengine. Jaribu tena.
+Google did not give access to YouTube. Try again, and tick the YouTube box when Google asks. | Google haikutoa ruhusa ya YouTube. Jaribu tena, na uweke alama kwenye kisanduku cha YouTube Google ikiuliza.
+Too many people loaded YouTube today. Try again tomorrow, or use a file. | Watu wengi wamepakia YouTube leo. Jaribu tena kesho, au tumia faili.
+YouTube access is not switched on yet. Use a file for now. | Ruhusa ya YouTube haijawashwa bado. Tumia faili kwa sasa.
+This account has no subscriptions. If you have another YouTube channel, choose it when Google asks. | Akaunti hii haina chaneli iliyojiunga. Kama una chaneli nyingine ya YouTube, ichague Google ikiuliza.
+There is no connection to YouTube. Try again. | Hakuna mawasiliano na YouTube. Jaribu tena.
+YouTube could not be loaded. Try again, or use a file. | YouTube haikuweza kupakiwa. Jaribu tena, au tumia faili.
+Public records are checked first, on this phone. For the rest, usernames and display names go to Groq, the AI service. Nothing else is sent. For YouTube, only the channel name goes. | Kumbukumbu za umma zinaangaliwa kwanza, kwenye simu hii. Kwa zilizobaki, majina ya watumiaji na majina yanayoonekana yanakwenda Groq, huduma ya AI. Hakuna kingine kinachotumwa. Kwa YouTube, jina la chaneli tu ndilo linalokwenda.

@@ -6,6 +6,29 @@
   const $ = id => document.getElementById(id),
     cfg = window.FEED_CLEANSER || {},
     ready = /^https:\/\//.test(cfg.url || '') && !!cfg.key;
+  // Back from Google with YouTube. This is taken out of the address first, so the login below never mistakes it for its own.
+  if (/[#&]state=yt\./.test(location.hash)) {
+    const q = new URLSearchParams(location.hash.slice(1));
+    let mine = null;
+    try {
+      mine = JSON.parse(localStorage.getItem('fc-yt'));
+      localStorage.removeItem('fc-yt');
+    } catch {}
+    history.replaceState(null, '', location.pathname);
+    // Only an answer to a question this browser asked in the last quarter of an hour counts.
+    window.FC_YT =
+      mine?.s !== q.get('state') || Date.now() - mine.at > 9e5
+        ? {error: 'state'}
+        : q.get('access_token')
+          ? {token: q.get('access_token'), scope: q.get('scope')}
+          : {error: q.get('error') || 'failed'};
+  }
+  // Lets a tester see Connect YouTube before everyone does.
+  if (/[?&]try=youtube\b/.test(location.search))
+    try {
+      localStorage.setItem('fc-try', 'youtube');
+      history.replaceState(null, '', location.pathname);
+    } catch {}
   const sb = ready ? supabase.createClient(cfg.url, cfg.key, {auth: {flowType: 'pkce'}}) : null;
   let who = null;
 
@@ -40,7 +63,7 @@
     },
     clear() {
       try {
-        for (const k of ['fc-user', 'fc-visit', 'fc-lock', 'fc-away']) localStorage.removeItem(k);
+        for (const k of ['fc-user', 'fc-visit', 'fc-lock', 'fc-away', 'fc-yt']) localStorage.removeItem(k);
         // Without a connection the login cannot be ended on the server, so its key is removed here as well.
         for (const k of Object.keys(localStorage)) if (k.startsWith('sb-')) localStorage.removeItem(k);
       } catch {}
@@ -226,6 +249,7 @@
       'new/bubbles.js',
       'new/sort.js',
       'new/apps.js',
+      'new/yt.js',
       'new/start.js',
       'new/changes.js',
       'new/totals.js',

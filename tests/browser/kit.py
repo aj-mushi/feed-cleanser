@@ -22,7 +22,7 @@ SESSION = {'access_token': b64({'alg': 'HS256', 'typ': 'JWT'}) + '.' + b64({'sub
 CORS = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*'}
 class Cloud:
     def __init__(s, docs=None): s.down = False; s.db = {k: (v, '2026-12-20T00:00:00+00:00') for k, v in (docs or {}).items()}; s.n = 0; s.ai = []; s.answer = lambda rows: []
-    def rows(s): return {a['p'] + ':' + a['h']: a for k, v in s.db.items() if k[0] == 'a' for a in v[0]['rows']}
+    def rows(s): return {a['p'] + ':' + a['h']: a for k, v in s.db.items() if k[0] == 'a' for a in v[0]['rows'] if 'h' in a}
     def __call__(s, r):
         if s.down: return r.abort('internetdisconnected')
         q = r.request; u, m = q.url, q.method; out = lambda x, c=200: r.fulfill(status=c, headers={**CORS, 'content-type': 'application/json'}, body=json.dumps(x))
